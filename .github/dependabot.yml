@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # The libraries copied into assets/vendor are pinned in test/package.json. After merging one of these,
+  # run `npm ci && npm run vendor` in test/ and commit the new copy: the check fails until the copy matches.
+  - package-ecosystem: npm
+    directory: /test
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

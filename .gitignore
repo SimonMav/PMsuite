@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Vercel, local tooling, secrets
+.vercel
+.env
+.env.*
+.claude/
+node_modules/
+*.log
+
+# Local safety copies
+.backup/
+
+test/node_modules/

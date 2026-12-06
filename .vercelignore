@@ -1,0 +1,6 @@
+# Not part of the site. scripts/ stays: scripts/site.mjs runs at deploy time.
+.github
+.backup
+test
+*.md
+.DS_Store

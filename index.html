@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMsuite</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%23e4002b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="site.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/export.js"></script>
+<script>
+/* Tools load side by side. A file that fails once (a busy local server) is fetched again before the page starts. */
+(function () {
+  var ids = "home handbuch auftrag ziele zeitkontext stakeholder sachkontext organigramm funktionen kommunikation regeln ergebnisse psp ap meilensteine balkenplan personal kosten risiken todos protokoll board bericht mta abschluss lessons wuerdigkeit schaetzung nutzwert arbeitstage".split(" "), left = ids.length;
+  function done() { if (--left === 0) PM.start(); }
+  function load(id, tries) {
+    var s = document.createElement("script");
+    s.src = "tools/" + id + ".js";
+    s.onload = done;
+    s.onerror = function () { s.remove(); if (tries > 0) setTimeout(function () { load(id, tries - 1); }, 200); else done(); };
+    document.head.appendChild(s);
+  }
+  ids.forEach(function (id) { load(id, 3); });
+})();
+</script>
+</body>
+</html>

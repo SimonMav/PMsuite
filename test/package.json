@@ -1,0 +1,14 @@
+{
+  "name": "vendor-and-tests",
+  "private": true,
+  "description": "Pins the libraries that are copied into assets/vendor, so Dependabot can watch them. Not needed to run the site.",
+  "type": "module",
+  "scripts": {
+    "vendor": "node vendor.mjs",
+    "check": "node vendor.mjs --check",
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "jspdf": "4.2.1"
+  }
+}

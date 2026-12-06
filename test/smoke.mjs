@@ -1,0 +1,115 @@
+// Opens the site in headless Chrome behind the real response headers and checks that it works:
+// every plan renders, nothing breaks the content policy, the bar chart edits and prints, and every
+// export can be opened again. No dependencies: Chrome is driven over its debugging port.
+//   node smoke.mjs            run the checks
+//   OUT=dir node smoke.mjs    also keep the exported files and screenshots in dir
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { serve } from "./serve.mjs";
+
+const CHROME = [process.env.CHROME_BIN, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => p && existsSync(p));
+if (!CHROME) { console.error("No Chrome found. Set CHROME_BIN."); process.exit(2); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const work = mkdtempSync(join(tmpdir(), "smoke-")), profile = join(work, "profile"), downloads = process.env.OUT || join(work, "out");
+mkdirSync(downloads, { recursive: true });
+const { server, url } = await serve(0);
+const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-gpu", "--no-sandbox", "--window-size=1500,1000", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const port = await new Promise((ok, no) => { let buf = ""; chrome.stderr.on("data", d => { buf += d; const m = buf.match(/DevTools listening on ws:\/\/[^:]+:(\d+)\//); if (m) ok(m[1]); }); setTimeout(() => no(new Error("Chrome did not start")), 20000); });
+let target;
+for (let i = 0; i < 40 && !target; i++) { try { target = (await (await fetch("http://127.0.0.1:" + port + "/json")).json()).find(t => t.type === "page"); } catch {} if (!target) await sleep(200); }
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const pending = new Map(), problems = [], fails = [];
+ws.onmessage = m => {
+  const d = JSON.parse(m.data);
+  if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
+  if (d.method === "Runtime.exceptionThrown") problems.push("exception: " + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 400));
+  if (d.method === "Log.entryAdded" && ["error", "warning"].includes(d.params.entry.level)) problems.push("log " + d.params.entry.level + ": " + d.params.entry.text.slice(0, 300) + " " + (d.params.entry.url || "").slice(0, 120));
+  if (d.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(d.params.type)) problems.push("console " + d.params.type + ": " + d.params.args.map(a => a.value ?? a.description).join(" ").slice(0, 400));
+  if (d.method === "Network.responseReceived" && d.params.response.status >= 400) problems.push("http " + d.params.response.status + " " + d.params.response.url);
+  if (d.method === "Network.requestWillBeSent" && !/^(http:\/\/127\.0\.0\.1|data:|blob:|about:)/.test(d.params.request.url)) problems.push("request to another host: " + d.params.request.url.slice(0, 120));
+};
+const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async expr => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error("in page: " + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text) + "\n   " + expr.slice(0, 160)); return r.result?.result?.value; };
+const check = (name, ok, detail) => { console.log((ok ? "  ok    " : "  FAIL  ") + name + (detail !== undefined ? "  " + detail : "")); if (!ok) fails.push(name); };
+const nav = async hash => { await ev("location.hash = " + JSON.stringify(hash)); await sleep(350); };
+const files = () => readdirSync(downloads).filter(f => !f.endsWith(".crdownload"));
+const exported = async (fmt, ms = 20000) => { const before = new Set(files()); await ev("PM.exp.run(" + JSON.stringify(fmt) + ")"); for (let t = 0; t < ms; t += 150) { const f = files().find(x => !before.has(x)); if (f) { await sleep(250); return f; } await sleep(150); } return null; };
+const reopen = async file => ev("(async () => { const b = Uint8Array.from(atob(" + JSON.stringify(readFileSync(join(downloads, file)).toString("base64")) + "), c => c.charCodeAt(0)); const p = await PM.exp.read(new File([b], " + JSON.stringify(file) + ")); return p ? { name: p.name, items: (p.items || []).length, keys: Object.keys(p).length } : null; })()");
+const shot = async name => { if (!process.env.OUT) return; const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(downloads, name), Buffer.from(r.result.data, "base64")); };
+
+try {
+  for (const d of ["Runtime", "Log", "Page", "Network"]) await send(d + ".enable");
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: 'window.__csp=[];document.addEventListener("securitypolicyviolation",e=>window.__csp.push(e.violatedDirective+" | "+(e.blockedURI||"inline")+" | "+(e.sourceFile||"")+":"+e.lineNumber));' });
+  await send("Page.navigate", { url: url + "/" }); await sleep(1500);
+
+  console.log("start");
+  check("page starts", await ev("typeof PM === 'object' && !!PM.P && document.querySelector('.appbar') !== null"));
+  const ids = await ev("PM.tools().map(t => t.id)");
+  check("28 tools registered", ids.length === 28, ids.length);
+  check("font loaded", await ev("document.fonts.ready.then(() => document.fonts.check('16px Archivo'))"));
+  check("first visit is an empty project", await ev("PM.P.blank === true && PM.P.items.length === 0"));
+  check("no operator links without site.js values", await ev("document.querySelector('.foot') === null"));
+
+  console.log("every plan, empty and with the example");
+  for (const t of ["home", "handbuch", ...ids]) { await nav("#/" + t); }
+  await ev("PM.loadSample()"); await sleep(400);
+  const items = await ev("PM.P.items.length");
+  for (const t of ["home", "handbuch", ...ids]) { await nav("#/" + t); const n = await ev("document.querySelectorAll('main.desk > *').length"); if (!n) check("renders " + t, false); }
+  check("all routes render", true, ids.length + 2 + " routes");
+
+  console.log("bar chart");
+  await nav("#/balkenplan"); await sleep(600);
+  check("list shows every row", await ev("document.querySelectorAll('#bp-gb tr.r').length") === items, items + " rows");
+  check("sheet is drawn", await ev("(() => { const c = document.querySelector('#bp-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 200) ink++; return c.width > 300 && ink > 50; })()"));
+  await shot("screen-balkenplan.png");
+  await ev("document.querySelector('#bp-gb tr.r:nth-child(3)').click()"); await sleep(150);
+  check("selecting a row opens its details", await ev("document.querySelectorAll('#bp-gb tr.det').length") === 1);
+  await ev("document.querySelector('#bp-aTask').click()"); await sleep(250);
+  check("a work package can be added", await ev("PM.P.items.length") === items + 1);
+  await ev("PM.undo()"); await sleep(250);
+  check("and undone", await ev("PM.P.items.length") === items && await ev("document.querySelectorAll('#bp-gb tr.r').length") === items);
+  const moved = await ev("(async () => { const c = document.querySelector('#bp-cv'), r = c.getBoundingClientRect(), P = PM.P, it = P.items.find(x => x.type !== 'ms' && !P.items.some((y, j) => j > P.items.indexOf(x) && y.level > x.level && j === P.items.indexOf(x) + 1)); const before = it.s; const idx = P.items.indexOf(it); const rows = document.querySelectorAll('#bp-gb tr.r'); rows[idx].click(); await new Promise(q => setTimeout(q, 100)); const inp = document.querySelector('#bp-gb tr.r.on input[data-f=s]'); const d = new Date(before + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); inp.value = d.toISOString().slice(0, 10); inp.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(q => setTimeout(q, 200)); return PM.P.items[idx].s !== before; })()");
+  check("a start date can be changed in the list", moved);
+  await ev("PM.undo()"); await sleep(200);
+  const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+  const pdfBytes = Buffer.from(pdf.result.data, "base64"), pageN = (pdfBytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length, box = pdfBytes.toString("latin1").match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/);
+  if (process.env.OUT) writeFileSync(join(downloads, "print-balkenplan.pdf"), pdfBytes);
+  check("prints as one landscape A4 page", pageN === 1 && box && Math.abs(box[1] - 841.9) < 2 && Math.abs(box[2] - 595.3) < 2, pageN + " page(s), " + (box ? box[1] + " x " + box[2] + " pt" : "no size"));
+
+  console.log("exports from the bar chart, and back in");
+  for (const fmt of ["png", "jpg", "pdf", "json", "csv"]) {
+    const f = await exported(fmt); check("export " + fmt, !!f, f || "no file");
+    if (f) { const p = await reopen(f); check("  opens again", !!p && p.items === items, p ? p.items + " rows" + (fmt === "csv" ? "" : ", " + p.keys + " keys") : "nothing read"); }
+  }
+
+  console.log("exports from an ordinary sheet");
+  await nav("#/stakeholder"); await sleep(300);
+  await shot("screen-stakeholder.png");
+  for (const fmt of ["png", "pdf", "csv"]) {
+    const f = await exported(fmt, 40000); check("export " + fmt, !!f, f || "no file");
+    if (f && fmt !== "csv") { const p = await reopen(f); check("  opens again", !!p && p.items === items); }
+  }
+  const ink = await ev("(async () => { const pages = await PM.exp.pages(), c = await pages[0].draw(72), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 0; i < d.length; i += 4 * 53) if (d[i] < 160) ink++; return { pages: pages.length, w: c.width, h: c.height, ink }; })()");
+  check("the picture of a sheet has content", ink.ink > 80, JSON.stringify(ink));
+
+  console.log("handbook as one PDF");
+  await nav("#/handbuch"); await sleep(500);
+  const hb = await exported("pdf", 120000); check("export pdf", !!hb, hb || "no file");
+  if (hb) { const s = readFileSync(join(downloads, hb)).toString("latin1"), n = (s.match(/\/Type\s*\/Page[^s]/g) || []).length; check("  has a page for every plan", n >= 17, n + " pages"); const p = await reopen(hb); check("  opens again", !!p && p.items === items); }
+
+  console.log("policy and console");
+  const csp = await ev("window.__csp");
+  check("no content policy violations", csp.length === 0, csp.join("; "));
+  check("no errors, warnings or failed requests", problems.length === 0, [...new Set(problems)].join("\n          "));
+} catch (e) { console.error(e); fails.push("crashed: " + e.message); }
+finally {
+  ws.close(); chrome.kill(); server.close();
+  await sleep(300);
+  try { rmSync(process.env.OUT ? profile : work, { recursive: true, force: true }); } catch {}
+}
+console.log(fails.length ? "\n" + fails.length + " check(s) failed" : "\nall checks passed");
+process.exit(fails.length ? 1 : 0);
