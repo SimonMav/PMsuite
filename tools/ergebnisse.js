@@ -40,11 +40,15 @@ function nest(list, rootLabel) {
 }
 
 /* Mind map: project in the centre, first level left and right, parts as branches. Every label sits on its own line. */
-function mindmap(root) {
+function mindmap(root, wide) {
   let depth = 1; const walk = n => { depth = Math.max(depth, n.lv); n.kids.forEach(walk); }; walk(root);
   const rl = wrap(root.label, 0, 190), rw = Math.max(...rl.map(t => tw(t, 0))) + 44, rh = rl.length * LH[0] + 24;
   const share = [[1], [.42, .58], [.32, .34, .34]][depth - 1], runs = RUN.slice(0, depth).reduce((a, b) => a + b, 0);
-  const room = ((depth > 2 ? 1260 : 1092) - rw) / 2 - 4 - runs, col = [0, 0, 0, 0];
+  const col = [0, 0, 0, 0], full = depth > 2 ? 1260 : 1092, roomAt = W => (W - rw) / 2 - 4 - runs;
+  /* as narrow as asked for, but no word is broken for it */
+  const whole = (n, r) => n.kids.every(k => Math.max(...String(k.label).split(/[\s/-]+/).map(t => tw(t, k.lv))) <= r * share[k.lv - 1] && whole(k, r));
+  let W0 = Math.min(full, wide || full); while (W0 < full && !whole(root, roomAt(W0))) W0 += 20;
+  const room = roomAt(W0);
   const size = n => {
     n.ls = wrap(n.label, n.lv, room * share[n.lv - 1]); n.w = Math.max(...n.ls.map(t => tw(t, n.lv))) + 4; n.h = n.ls.length * LH[n.lv] + 6;
     col[n.lv] = Math.max(col[n.lv], n.w);
@@ -97,6 +101,8 @@ PM.register({
     P.ergebnisse = rows.flatMap(r => r.map((name, i) => ({ id: PM.uid(), name, level: i ? 1 : 0 })));
     P.ergebnisseView = "map";
   },
+
+  hoch(sheet) { const m = sheet.querySelector(".erg-map"); if (m) m.replaceChildren(mindmap(nest(PM.P.ergebnisse || [], PM.P.name || L("Projekt", "Project")), 860)); },
 
   render(ctx) {
     const P = PM.P, list = PM.def(P, "ergebnisse", []);

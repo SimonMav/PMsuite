@@ -84,7 +84,7 @@ const svg = PM.svg = (spec, attrs, ...kids) => build(sel(spec, t => document.cre
    ressourcen:[{ id, name, satz }]
    everything else is defined by the tool that owns it (see tools/*.js) */
 const PALETTE = PM.PALETTE = ["#2563a8", "#d18f00", "#12857a", "#7b5aa6", "#c2410c", "#66727f", "#0e7490", "#a3367d", "#4d7c0f", "#8a5a2b"];
-const DEFAULT_VIEW = { paper: "A4", orient: "quer", colorBy: "phase", barLabels: true, msNames: false, who: false, dates: false, deps: false, today: true, dpi: 300 };
+const DEFAULT_VIEW = { paper: "A4", orient: "quer", colorBy: "phase", barLabels: true, msNames: false, who: false, dates: false, deps: false, today: true, dpi: 300, sheets: "hoch" };
 function tree(items, prefix) {
   const n = items.length, info = new Array(n), cnt = [], lastAt = [];
   for (let i = 0; i < n; i++) {
@@ -368,7 +368,9 @@ const GROUPS = PM.groups = [
   { id: "close", de: "Abschluss", en: "Closing", ids: ["abschluss", "lessons"] },
   { id: "kit", de: "Werkzeugkasten", en: "Toolbox", ids: ["wuerdigkeit", "schaetzung", "nutzwert", "arbeitstage"] }
 ];
-/* PM.register({ id, title: () => L(..), phb: "1.4"?, land?, wide?, raw?, render(ctx), fill(P)?, sample(P, D)?, xp? })
+/* PM.register({ id, title: () => L(..), phb: "1.4"?, land?, wide?, raw?, render(ctx), fill(P)?, sample(P, D)?, xp?, hoch(sheet)? })
+   land, wide: the sheet is landscape. An export in portrait gives its copy the class "hoch" instead, for rules of its own,
+   and hands it to hoch(sheet) where that is not enough. A drawing with svg.narrow = () => svg is replaced by that one.
    raw: the tool lays out the whole desk itself. xp: its own export, see assets/export.js. */
 PM.register = def => { tools[def.id] = def; };
 PM.tools = () => GROUPS.flatMap((g, gi) => g.ids.filter(id => tools[id]).map((id, ti) => ({ ...tools[id], def: tools[id], group: g, code: "1." + (gi + 1) + "." + (ti + 1) })));
@@ -735,12 +737,14 @@ PM.ganttPages = (p = P, o = {}, room = 580) => {
   }
   return out;
 };
-/* A box chart a little taller than the page is drawn smaller, so that it stays in one piece. room: height left for it in px */
-PM.fitTree = (el, room) => {
+/* A box chart a little taller than the page is drawn smaller, so that it stays in one piece.
+   room: height left for it in px. from: size to start with */
+PM.fitTree = (el, room, from = 1) => {
   const a = h("div"), b = h("div"), tall = () => b.getBoundingClientRect().top - a.getBoundingClientRect().top;
   el.before(a); el.after(b);
-  let z = 1; while (tall() > room && z > 0.58) { z -= 0.04; el.style.zoom = z.toFixed(2); }
-  if (tall() > room) { z = 1; el.style.zoom = ""; }
+  let z = from; if (z < 1) el.style.zoom = z.toFixed(2);
+  while (tall() > room && z > 0.58) { z -= 0.04; el.style.zoom = z.toFixed(2); }
+  if (tall() > room) { z = from; el.style.zoom = z < 1 ? z.toFixed(2) : ""; }
   a.remove(); b.remove(); return z;
 };
 const dia = PM.dia = (x, y, r) => svg("path.dia", { d: "M" + x + " " + (y - r) + "L" + (x + r) + " " + y + "L" + x + " " + (y + r) + "L" + (x - r) + " " + y + "Z" });

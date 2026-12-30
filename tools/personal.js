@@ -16,6 +16,7 @@ PM.css("personal", `
 .personal-c .gl{stroke:var(--line)}
 .personal-c .ax{stroke:var(--ink);stroke-width:1.5}
 .personal-c .s{stroke:var(--bg)}
+.hoch .personal-top{grid-template-columns:minmax(0,1fr)}.hoch .personal-top>div+div{margin-top:24px}
 @media screen and (max-width:860px){.personal-top{grid-template-columns:minmax(0,1fr)}.personal-top>div+div{margin-top:28px}}
 @media print{.personal-top{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}.personal-top>div+div{margin-top:0}.personal-c,.personal-m{min-width:0}}
 `);

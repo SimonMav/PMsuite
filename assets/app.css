@@ -74,8 +74,9 @@ a{color:inherit}
 .toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px}
 .xh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:33px;margin:2px 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
 .xh .sl{color:var(--ink);font-weight:400;padding-right:0}
-.xpop .pgrid+.xh{margin-top:10px}
 .xpop .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.xpop .pgrid+.xh,.xseg+.xh{margin-top:10px}
+.xseg{display:flex}.xseg button{flex:1 1 auto;font-size:13.5px;padding:4px 8px}
 
 /* ---------- desk and sheet ---------- */
 .desk{min-height:calc(100vh - 68px);padding:22px max(2vw,14px) 70px}
@@ -272,6 +273,15 @@ svg text{font-family:Archivo,"Helvetica Neue",Arial,sans-serif}
   .map{page:land;margin-top:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ---------- a landscape sheet exported in portrait ---------- */
+.hoch .tb,.hoch .organigramm-c{min-width:0!important}
+.hoch .tb{hyphens:auto;-webkit-hyphens:auto}
+.hoch .bt{--g:8px}
+.hoch .btlist,.hoch .bxsub{padding-left:12px}
+.hoch .bx{padding:6px 5px 7px;font-size:11.5px}
+.hoch .bx.lv0{padding:10px 20px 11px;font-size:16px}
+.hoch .bx.ms{padding-left:22px}.hoch .bx.ms::before{left:7px}
 
 /* ---------- overview ---------- */
 .ed.ro{cursor:default}.ed.ro:hover{background:transparent}

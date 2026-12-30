@@ -10,6 +10,9 @@ PM.css("sachkontext", `
 .sachkontext-art{flex:none;margin:4px 0 0 8px}
 .sachkontext-art button{min-width:25px;padding:2px 6px}
 .sachkontext-t .sl,.sachkontext-t .dt{width:100%}
+.hoch .sachkontext-t{table-layout:fixed}
+.hoch .sachkontext-t col:nth-child(1){width:136px!important}.hoch .sachkontext-t col:nth-child(2){width:156px!important}.hoch .sachkontext-t col:nth-child(4){width:92px!important}
+.hoch .sachkontext-t col:nth-child(5){width:84px!important}.hoch .sachkontext-t col:nth-child(6){width:56px!important}
 .sachkontext-pc{display:none;padding:6px 8px;font-variant-numeric:tabular-nums}
 @media print{
   .sachkontext-t{min-width:0}

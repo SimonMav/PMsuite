@@ -116,8 +116,17 @@ try {
     check("  has a heading for every plan", n(/w:pStyle w:val="Heading1"/g) === 17, n(/w:pStyle w:val="Heading1"/g) + " headings");
     check("  charts are charts with their numbers", n(/<c:chart /g) === 3 && Object.keys(parts).filter(p => /embeddings\/.*xlsx$/.test(p)).length === 3, n(/<c:chart /g) + " charts");
     check("  drawings are shapes", n(/<wpg:wgp>/g) >= 6, n(/<wpg:wgp>/g) + " drawings, " + n(/<wps:wsp>/g) + " shapes");
+    check("  is in portrait throughout", n(/<w:pgSz /g) === 18 && n(/w:orient="landscape"/g) === 0, n(/<w:pgSz /g) + " sections");
     const p = await reopen(wd); check("  opens again", !!p && p.items === items);
   }
+
+  console.log("portrait, or landscape where needed");
+  const shapes = "PM.exp.pages().then(ps => ps.map(p => p.W < p.H ? 'p' : 'l').join(''))";
+  await nav("#/stakeholder"); const up = await ev(shapes);
+  await ev("PM.P.view.sheets = 'quer'; PM.save()"); const across = await ev(shapes); await ev("PM.P.view.sheets = 'hoch'; PM.save()");
+  check("a landscape plan follows the switch", /^p+$/.test(up) && /^l+$/.test(across), up + " / " + across);
+  const wideOnes = await ev("(async () => { const out = []; for (const b of PM.handbook()) { const s = await PM.exp.kit.laid(b, 'handbuch', true); s.body.querySelectorAll('table,svg,.bt,.organigramm-w').forEach(e => { const r = e.getBoundingClientRect(), o = s.body.getBoundingClientRect(); if (r.right > o.right + 1.5) out.push(b.id + ' ' + e.className); }); s.done(); } return out; })()");
+  check("nothing sticks out of a portrait page", wideOnes.length === 0, wideOnes.join(", "));
 
   console.log("a long bar chart in the handbook");
   const long = await ev("(() => { const P = PM.clone(PM.P), one = P.items; P.items = [0, 1, 2].flatMap(k => one.map(x => ({ ...x, id: x.id + k, dep: [] }))); const all = PM.ganttPages(P, { row: 21, labW: 300 }), short = PM.ganttPages(PM.P, { row: 21, labW: 300 }); return { rows: P.items.length, parts: all.length, high: Math.max(...all.concat(short).map(g => g.viewBox.baseVal.height)), names: all.reduce((a, g) => a + g.querySelectorAll('.gt').length, 0), short: short.length }; })()");

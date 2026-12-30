@@ -32,6 +32,8 @@ PM.css("mta", `
 .mta-late .dt{color:var(--red)}.mta-late::after{content:"↑";color:var(--red)}
 .mta-early .dt{color:var(--green)}.mta-early::after{content:"↓";color:var(--green)}
 @media screen and (max-width:900px){.mta-top{grid-template-columns:minmax(0,1fr);gap:18px 0}}
+.hoch .mta-top{grid-template-columns:minmax(0,1fr);gap:18px 0}
+.hoch .mta-tb th.mta-th,.hoch .mta-tb th.mta-cur{width:96px}
 @media print{.mta-top{grid-template-columns:1.55fr 1fr;gap:0 40px}}
 `);
 

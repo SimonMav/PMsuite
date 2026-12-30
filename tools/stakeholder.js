@@ -38,6 +38,11 @@ PM.css("stakeholder", `
 .stakeholder-t{min-width:900px;table-layout:fixed}
 .stakeholder-t .sl,.stakeholder-t .dt{width:100%}
 @media screen and (max-width:900px){.stakeholder-ch{grid-template-columns:minmax(0,1fr)}}
+.hoch .stakeholder-ch{grid-template-columns:minmax(0,1fr);gap:18px}
+.hoch .stakeholder-ch>div+div{width:70%;margin:0 auto}
+.hoch .stakeholder-t col:nth-child(1){width:28px!important}.hoch .stakeholder-t col:nth-child(2){width:142px!important}
+.hoch .stakeholder-t col:nth-child(3){width:98px!important}.hoch .stakeholder-t col:nth-child(6){width:104px!important}
+.stakeholder-u{padding:0 8px 4px;font-size:12px;color:var(--mute)}
 @media print{.stakeholder-ch>div{overflow:visible}.stakeholder-g,.stakeholder-m,.stakeholder-t{min-width:0}.stakeholder-ch{break-inside:avoid}}
 `);
 
@@ -146,6 +151,14 @@ PM.register({
       row(N("Umzugsfirma", "Removal company"), C.dl, false, 1, 2, N("Auftragnehmerin, der Termin am Umzugswochenende ist kritisch", "Contractor, the date on the moving weekend is critical"), N("Fixtermin und Pönale vertraglich festlegen, beide Standorte gemeinsam begehen", "Fix the date and a penalty in the contract, walk through both sites together"), R.ek, 32),
       row(N("Kund:innen", "Customers"), C.so, false, 0, 1, N("Erwarten durchgehende Erreichbarkeit und rechtzeitig die neue Adresse", "Expect uninterrupted availability and the new address in good time"), N("Adressänderung drei Wochen vorher ankündigen, Telefonumleitung am Umzugstag", "Announce the new address three weeks ahead, divert phones on moving day"), R.hr, 60)
     ];
+  },
+
+  /* in portrait the cluster moves below the name: the words of the other columns need the room */
+  hoch(sheet) {
+    const S = PM.P.stakeholder || [], t = sheet.querySelector(".stakeholder-t"); if (!t) return;
+    [...t.tBodies[0].rows].forEach((tr, i) => { const s = S[i]; if (s && tr.cells.length > 4) { const u = [s.cluster, s.intern ? L("intern", "internal") : ""].filter(Boolean).join(" · "); if (u) tr.cells[1].append(h("div.stakeholder-u", u)); } });
+    [...t.rows].forEach(tr => { if (tr.cells.length > 4) { tr.cells[3].remove(); tr.cells[2].remove(); } });
+    const col = t.querySelectorAll("col"); col[3].remove(); col[2].remove();
   },
 
   render(ctx) {

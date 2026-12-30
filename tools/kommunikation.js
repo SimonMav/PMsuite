@@ -3,6 +3,9 @@
 const { L, ui } = PM;
 
 PM.css("kommunikation", `
+.hoch .kommunikation-t{table-layout:fixed;font-size:8.8pt}
+.hoch .kommunikation-t col:nth-child(1){width:23%!important}.hoch .kommunikation-t col:nth-child(3){width:17.5%!important}
+.hoch .kommunikation-t col:nth-child(4){width:18%!important}.hoch .kommunikation-t col:nth-child(5){width:19%!important}
 .kommunikation-t{min-width:780px}
 .kommunikation-n .ed{font-weight:700}
 `);

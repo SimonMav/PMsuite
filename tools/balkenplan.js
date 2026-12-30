@@ -714,6 +714,11 @@ PM.register({
   fill: P => { const a = PM.aps(P); return a.length ? Math.min(1, a.filter(r => r.it.e > r.it.s || r.it.dep.length).length / a.length) : 0; },
   /* in the handbook the plan is one drawing among the others; on its own page it is the editor */
   render(ctx, main) { if (ctx.handbook) return PM.ganttPages(PM.P, { row: 21, labW: 300 }); build(main); },
+  /* in portrait the handbook draws the chart anew: narrower, with rows that use the height */
+  hoch(sheet) {
+    const old = [...sheet.querySelectorAll(".gantt")]; if (!old.length) return;
+    old[0].before(...PM.ganttPages(PM.P, { row: Math.max(21, Math.min(26, 880 / PM.P.items.length)), w: 700, labW: 250 }, 915)); old.forEach(g => g.remove());
+  },
   xp: {
     pages: () => {
       const P = PM.P, { W, H } = paperDims(P.view), n = pageCount(P);

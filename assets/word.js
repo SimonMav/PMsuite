@@ -278,11 +278,11 @@ async function read(b) {
 }
 const rels = list => HEAD + '<Relationships xmlns="' + PREL + '">' + list.map(([id, type, target]) => '<Relationship Id="' + id + '" Type="' + (/^http/.test(type) ? type : REL + "/" + type) + '" Target="' + target + '"/>').join("") + "</Relationships>";
 
-/* blocks: sheets of the page. id: the plan they belong to, for its styles. o: { title, subject } */
+/* blocks: sheets of the page. id: the plan they belong to, for its styles. o: { title, subject, hoch } */
 async function build(blocks, id, o) {
   const art = { pics: [], charts: [], id: { n: 1 } }, pics = art.pics, bodies = [], media = [], feet = {}, s = 160 / 96;
   for (const b of blocks) {
-    const sh = await laid(b, id), from = pics.length;
+    const sh = await laid(b, id, o.hoch), from = pics.length;
     try { bodies.push({ sh, xml: reader(sh, art)() }); } finally { sh.done(); }
     for (let i = from; i < pics.length; i++) {
       const p = pics[i];
@@ -321,6 +321,7 @@ async function build(blocks, id, o) {
 /* A plan that draws its own paper becomes a sheet with a heading and its drawings, without the head drawn on them. */
 async function sheetOf(def, pages) {
   const land = pages[0].W > pages[0].H, { el, body } = PM.sheet(def.title(), { land });
+  el.dataset.own = "1";   /* it brings its own format */
   for (const pg of pages) {
     const cv = await pg.draw(220), k = cv.width / pg.W, g = cv.getContext("2d"), y0 = Math.round(25.4 * k), x0 = Math.round(9.5 * k), w = cv.width - 2 * x0, d = g.getImageData(0, 0, cv.width, cv.height).data;
     let y1 = cv.height - 1; const ink = y => { for (let x = 0; x < cv.width; x += 3) if (d[(y * cv.width + x) * 4] < 200) return true; return false; }; while (y1 > y0 + 10 && !ink(y1)) y1--;

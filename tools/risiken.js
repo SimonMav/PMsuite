@@ -26,6 +26,11 @@ PM.css("risiken", `
 .risiken-q .who{width:16ch;flex:1}
 .risiken-q .risiken-ps{flex:1 1 100%}
 .risiken-pc{display:none}
+.hoch .risiken-top{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:10px 24px}
+.hoch .risiken-t{table-layout:fixed}
+.hoch .risiken-t col{width:54px!important}.hoch .risiken-t col:nth-child(1){width:26px!important}
+.hoch .risiken-t col:nth-child(2){width:172px!important}.hoch .risiken-t col:nth-child(7){width:auto!important}
+.hoch .risiken-t th{padding-left:4px;padding-right:4px;font-size:11px}.hoch .risiken-t .num{width:100%!important;padding-left:2px;padding-right:4px}
 .risiken-q .dtp{color:var(--mute)}
 .risiken-k{font-size:11px;font-weight:600;color:var(--mute);padding:6px 8px 0;line-height:1}
 .risiken-k+.ed{padding-top:2px}
@@ -107,14 +112,14 @@ PM.register({
       { l: L("Risikobeschreibung, Ursache", "Risk, cause"), t: "node", w: "25%", get: r => h("div",
         ui.text(r, "titel", { single: true, cls: "risiken-ti", ph: L("Risiko", "Risk") }), ui.text(r, "ursache", { ph: L("Ursache", "Cause") }),
         h("div.risiken-q", ui.select(r, "strategie", strat, { none: L("Strategie", "Strategy"), label: L("Strategie", "Strategy") }), ui.who(r, "wer", { ph: L("Verantwortlich", "Responsible") }), psp(r))) },
-      { k: "kosten", l: L("Risikokosten €", "Risk cost €"), t: "num", iw: "8ch", o: { min: 0 } },
-      { k: "p", l: L("Eintrittswahr­scheinlichkeit %", "Probability %"), t: "num", iw: "5ch", o: { min: 0, max: 100 } },
-      { l: L("Risikowert €", "Risk value €"), t: "calc", a: "r", calc: r => fmt.n(val(r)) },
-      { k: "delay", l: L("Verzögerung Wochen", "Delay weeks"), t: "num", iw: "5ch", o: { min: 0, digits: 1 } },
+      { k: "kosten", l: L("Risiko\u00adkosten €", "Risk cost €"), t: "num", iw: "8ch", o: { min: 0 } },
+      { k: "p", l: L("Eintritts\u00adwahr\u00adschein\u00adlichkeit %", "Probability %"), t: "num", iw: "5ch", o: { min: 0, max: 100 } },
+      { l: L("Risiko\u00adwert €", "Risk value €"), t: "calc", a: "r", calc: r => fmt.n(val(r)) },
+      { k: "delay", l: L("Verzö\u00adgerung Wochen", "Delay weeks"), t: "num", iw: "5ch", o: { min: 0, digits: 1 } },
       { l: L("Präventive und korrektive Maßnahmen", "Preventive and corrective measures"), t: "node", w: "30%", get: r => h("div",
         h("div.risiken-k", L("präventiv", "preventive")), ui.text(r, "praev", { label: L("Präventive Maßnahmen", "Preventive measures") }),
         h("div.risiken-k", L("korrektiv", "corrective")), ui.text(r, "korr", { label: L("Korrektive Maßnahmen", "Corrective measures") })) },
-      { k: "minKosten", l: L("Risikominimie­rungskosten €", "Mitigation cost €"), t: "num", iw: "8ch", o: { min: 0 } }
+      { k: "minKosten", l: L("Risiko\u00adminimie\u00adrungs\u00adkosten €", "Mitigation cost €"), t: "num", iw: "8ch", o: { min: 0 } }
     ], {
       key: "risiken", cls: "risiken-t", addLabel: L("Risiko", "Risk"), empty: L("Noch keine Risiken", "No risks yet"),
       add: () => ({ id: PM.uid(), titel: "", ursache: "", kosten: null, p: null, delay: null, praev: "", korr: "", minKosten: null, strategie: "", wer: "", psp: "" }),

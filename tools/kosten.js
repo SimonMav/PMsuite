@@ -70,11 +70,11 @@ PM.register({
         ] : null)), byAp ? ui.addItem("ap") : null);
 
     /* cumulative cost: each work package's cost spread evenly over its duration; bars behind show the cost per month */
-    const chart = () => {
+    const chart = (W = 1090, H = 300) => {
       const sp = PM.span(), total = PM.costs().total; if (!sp || !total) return null;
       const s0 = D.toD(sp.s), n = sp.days, daily = new Array(n).fill(0);
       rows.forEach(r => { if (r.kids) return; const c = PM.costOf(r.it).total; if (!c) return; const a = D.toD(r.it.s) - s0, d = D.toD(r.it.e) - D.toD(r.it.s) + 1; for (let i = a; i < a + d; i++) daily[i] += c / d; });
-      const W = 1090, H = 300, x0 = 58, x1 = W - 84, y0 = 18, y1 = H - 24;
+      const x0 = 58, x1 = W - 84, y0 = 18, y1 = H - 24;
       const st = nice(Math.max(total, budget) / 4), top = st * Math.ceil(Math.max(total, budget) * 1.02 / st);
       const x = d => x0 + (x1 - x0) * (d - s0) / n, y = v => y1 - (y1 - y0) * v / top;
       const g = svg("svg.kosten-c", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": L("Kostensummenlinie", "Cumulative cost") });
@@ -93,6 +93,7 @@ PM.register({
       daily.forEach((v, i) => { cum += v; d += "L" + x(s0 + i + 1).toFixed(1) + " " + y(cum).toFixed(1); });
       g.append(svg("path.ln", { d }), tips, svg("circle.pt", { cx: x1, cy: y(total), r: 3.5 }), svg("text.b", { x: x1 + 9, y: y(total) + 4 }, fmt.eur(total)));
       let up = 0; const acc = per.map(p => up += p[1]);
+      g.narrow = () => chart(720, 290);
       g.chart = () => ({ cats: per.map(p => p[0]), legend: "b", format: "#,##0", step: st, max: top, series: [
         { name: L("Kosten je Monat", "Cost per month"), color: "#dcdad5", type: "column", values: per.map(p => p[1]) },
         { name: L("Kostensumme", "Cumulative cost"), color: "#111111", type: "line", values: acc, sum: r => "SUM(B$2:B" + r + ")" },

@@ -149,7 +149,7 @@ async function read(file) {
 }
 
 // ---------------- CSV of what the sheet shows ----------------
-const clean = s => String(s ?? "").replace(/ /g, " ").replace(/\s*\n\s*/g, " ").trim();
+const clean = s => String(s ?? "").replace(/\u00ad/g, "").replace(/ /g, " ").replace(/\s*\n\s*/g, " ").trim();
 function cellText(td) {
   const out = [];
   const walk = n => {
@@ -224,7 +224,7 @@ function copyOf(block) {
     } else if (s instanceof HTMLSelectElement) [...d.options].forEach((o, k) => { if (k === s.selectedIndex) o.setAttribute("selected", ""); else o.removeAttribute("selected"); });
     else if (s instanceof HTMLTextAreaElement) d.textContent = s.value;
     else if (s instanceof HTMLCanvasElement) { try { const im = h("img", { src: s.toDataURL("image/png") }); im.style.cssText = "display:block;width:" + s.clientWidth + "px;height:" + s.clientHeight + "px"; d.replaceWith(im); } catch (e) {} }
-    if (s.chart) d.chart = s.chart; if (s.shapes) d.shapes = s.shapes;
+    if (s.chart) d.chart = s.chart; if (s.shapes) d.shapes = s.shapes; if (s.narrow) d.narrow = s.narrow;
     if (s.matches(PM.AS_TEXT)) { const nx = s.nextElementSibling; if (!nx || !nx.classList.contains("dtp")) d.after(PM.asText(s)); }
     ["contenteditable", "tabindex", "spellcheck", "draggable", "list"].forEach(a => d.removeAttribute && d.removeAttribute(a));
   });
@@ -260,15 +260,23 @@ function cuts(box, total, pageH) {
 }
 const xmlSafe = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
 /* One sheet of the page laid out on paper, out of sight. body can be measured until done() is called;
-   part() draws any piece of it (in px) onto a canvas context, also later. */
-async function laid(block, id) {
-  const land = block.matches(".land,.wide,.map"), pp = PAPER(land), w = Math.round((pp.W - 2 * pp.mx) * MM), pageH = (pp.H - pp.mt - pp.mb) * MM;
+   part() draws any piece of it (in px) onto a canvas context, also later. hoch: a landscape sheet is set in portrait */
+async function laid(block, id, hoch) {
+  const wide = block.matches(".land,.wide,.map"), turned = wide && hoch && !block.dataset.own, land = wide && !turned, pp = PAPER(land), w = Math.round((pp.W - 2 * pp.mx) * MM), pageH = (pp.H - pp.mt - pp.mb) * MM;
   const css = cssFor(await pageCSS(), w, pageH);
   const host = h("div"); host.style.cssText = "position:fixed;left:-30000px;top:0;width:" + w + "px;visibility:hidden;pointer-events:none;contain:layout";
-  const root = host.attachShadow({ mode: "open" }), body = h("div.xbody", h("main.desk.t-" + id, copyOf(block)));
+  const copy = copyOf(block);
+  if (turned) {
+    copy.classList.remove("land", "wide"); copy.classList.add("hoch");
+    copy.querySelectorAll("svg").forEach(g => { if (g.narrow) g.replaceWith(g.narrow()); });
+    const t = PM.tool(block.id.startsWith("hb-") ? block.id.slice(3) : id); if (t && t.def.hoch) t.def.hoch(copy);
+  }
+  const root = host.attachShadow({ mode: "open" }), body = h("div.xbody", { lang: PM.lang }, h("main.desk.t-" + id, copy));   /* words are hyphenated by language */
   root.append(h("style", css), body); document.body.append(host);
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  body.querySelectorAll(".bt").forEach(el => PM.fitTree(el, pageH - (el.getBoundingClientRect().top - body.getBoundingClientRect().top) - 2));
+  body.querySelectorAll(".bt").forEach(el => PM.fitTree(el, pageH - (el.getBoundingClientRect().top - body.getBoundingClientRect().top) - 2,
+    /* in portrait a chart with many columns starts smaller, so that words still fit into its boxes */
+    turned ? Math.min(1, w / (125 * Math.max(1, el.querySelectorAll(":scope > .btcols > .btcol").length))) : 1));
   const total = Math.ceil(body.getBoundingClientRect().height), xhtml = xmlSafe(new XMLSerializer().serializeToString(body));
   const style = "<style>" + css.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>";
   const h1 = block.querySelector(".sh h1"), title = clean(h1 ? h1.lastChild.textContent : (block.querySelector(".cvk span") || {}).textContent);
@@ -284,7 +292,7 @@ async function laid(block, id) {
 }
 /* The pages of a sheet: [{ W, H, name, draw(dpi) }]. paged: false gives one page as long as the sheet. */
 async function drawn(block, id, paged) {
-  const sh = await laid(block, id), { pp, w, total } = sh, ps = paged ? cuts(sh.body, total, sh.pageH) : [{ y0: 0, y1: total, head: null }];
+  const sh = await laid(block, id, paged && portrait()), { pp, w, total } = sh, ps = paged ? cuts(sh.body, total, sh.pageH) : [{ y0: 0, y1: total, head: null }];
   sh.done();
   return ps.map(({ y0, y1, head }) => {
     const hh = head ? head[1] - head[0] : 0, H = paged ? pp.H : Math.max(40, (y1 - y0) / MM + pp.mt + pp.mb);
@@ -306,6 +314,8 @@ function inView(blocks) {
 }
 
 // ---------------- the export itself ----------------
+/* PDF and Word come in portrait unless the project says otherwise. A picture keeps the shape of its sheet. */
+const portrait = () => (PM.P.view || {}).sheets !== "quer";
 const cur = () => { const t = PM.tool(PM.route()); return t ? t.def : null; };
 const xpOf = () => { const d = cur(); return d && d.xp ? d.xp : null; };
 function download(name, blob) {
@@ -346,7 +356,7 @@ async function run(fmt, all) {
     }
     if (fmt === "docx") {
       const blocks = xp && xp.pages ? [await PM.word.sheetOf(def, await xp.pages())] : sheets(); if (!blocks.length) throw new Error("nothing");
-      download([base, plan].filter(Boolean).join("_") + ".docx", await PM.word.build(blocks, id, { title: P.name || PM.NAME, subject: def ? def.title() : L("Projekthandbuch", "Project handbook") })); return;
+      download([base, plan].filter(Boolean).join("_") + ".docx", await PM.word.build(blocks, id, { hoch: portrait(), title: P.name || PM.NAME, subject: def ? def.title() : L("Projekthandbuch", "Project handbook") })); return;
     }
     if (fmt === "pdf") {
       let lib; try { lib = await loadPdf(); } catch (e) { PM.toast(L("Die PDF-Bibliothek konnte nicht geladen werden.", "The PDF library could not be loaded.")); return; }
@@ -382,6 +392,8 @@ function menu(anchor) {
     h("div.pgrid", b("JPG", "jpg"), b("PNG", "png"), book ? null : [b("PDF", "pdf", L("Alle Seiten", "All pages")), b("Word", "docx", L("Text, Tabellen, Diagramme und Formen bleiben bearbeitbar", "Text, tables, charts and shapes stay editable"))]),
     h("div.xh", h("span", L("Projekthandbuch", "Project handbook"))),
     h("div.pgrid", b("PDF", "pdf", L("Alle Pläne", "All plans"), true), b("Word", "docx", L("Alle Pläne", "All plans"), true)),
+    h("div.xh", h("span", L("Format für PDF und Word", "Format for PDF and Word"))),
+    ui.seg(v, "sheets", [["hoch", L("Hochformat", "Portrait")], ["quer", L("Querformat, wo nötig", "Landscape where needed")]], { cls: "xseg", label: L("Format für PDF und Word", "Format for PDF and Word") }),
     h("div.xh", h("span", L("Daten", "Data"))),
     h("div.pgrid", b("JSON", "json", L("Das ganze Projekt", "The whole project")), b("CSV", "csv", L("Tabellen dieses Plans, für Excel", "Tables of this plan, for Excel"))),
     h("p", L("Alle Dateien außer CSV enthalten das ganze Projekt: „Öffnen“ lädt es wieder, ohne Änderungen, die in Word gemacht wurden.", "Every file except CSV carries the whole project: “Open” loads it again, without changes made in Word."))

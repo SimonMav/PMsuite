@@ -29,7 +29,7 @@ Every tool edits the same project. It is kept in the browser's `localStorage` an
 - **Speichern** writes the whole project to one JSON file (`<name>.pmsuite.json`). In Chrome and Edge the file stays
   connected: later changes are written to it automatically.
 - **Exportieren** is on every plan: the sheet in view as JPG or PNG, the plan or the whole handbook as PDF or Word,
-  its tables as CSV. JPG, PNG, PDF and Word files carry the whole project inside them.
+  its tables as CSV. PDF and Word are in portrait; a switch in the menu keeps wide plans in landscape. JPG, PNG, PDF and Word files carry the whole project inside them.
 - **Öffnen**, or dropping a file on the page, loads a project from any of these: JSON, an exported JPG, PNG, PDF or
   Word file, or a CSV table with columns such as Nr, Vorgang, Beginn, Ende.
 - **Drucken** prints what is on the sheets, paginated by the browser.
