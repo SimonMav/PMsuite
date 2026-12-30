@@ -107,8 +107,8 @@ try {
   if (hb) { const s = readFileSync(join(downloads, hb)).toString("latin1"), n = (s.match(/\/Type\s*\/Page[^s]/g) || []).length; check("  has a page for every plan", n >= 17, n + " pages"); const p = await reopen(hb); check("  opens again", !!p && p.items === items); }
 
   console.log("handbook as one Word file, from another plan");
-  await nav("#/home"); await ev("PM.exp.run('docx', true)");
-  let wd = null; for (let t = 0; t < 60 && !wd; t++) { wd = files().find(f => /handbuch\.docx$/i.test(f)); await sleep(100); }
+  await nav("#/home"); const had = new Set(files()); await ev("PM.exp.run('docx', true)");
+  let wd = null; for (let t = 0; t < 60 && !wd; t++) { wd = files().find(f => !had.has(f) && f.endsWith(".docx")); await sleep(100); }
   check("export docx", !!wd, wd || "no file");
   if (wd) {
     const parts = unzipped(wd), doc = parts["word/document.xml"].toString("utf8"), bad = await sound(parts), n = rx => (doc.match(rx) || []).length;
