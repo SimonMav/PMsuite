@@ -139,6 +139,16 @@ try {
   check("is split into drawings that fit on a page", long.parts > 1 && long.high <= 590 && long.short === 1, JSON.stringify(long));
   check("and keeps every row", long.names === long.rows);
 
+  console.log("a newer version of the page");
+  const quiet = await ev("(async () => { const f = window.fetch; let n = 0; window.fetch = (...a) => { n++; return f(...a); }; await PM.checkVersion(0); window.fetch = f; return n; })()");
+  check("a copy without a version does not ask", quiet === 0);
+  const told = await ev("(async () => { const f = window.fetch, say = v => { window.fetch = async () => new Response('window.PM_SITE = {\"version\":\"' + v + '\"};'); }; PM.site.version = 'one'; say('one'); await PM.checkVersion(0); const same = !!document.querySelector('.upd'); say('two'); await PM.checkVersion(0); window.fetch = f; return { same, other: !!document.querySelector('.upd') }; })()");
+  check("it is offered when the version has changed, not before", !told.same && told.other, JSON.stringify(told));
+  await shot("screen-update.png");
+  const before = await ev("({ name: PM.P.name, n: PM.P.items.length })"); await ev("window.__old = 1; document.querySelector('.upd button').click()"); await sleep(1500);
+  const after = await ev("({ old: window.__old === 1, name: PM.P.name, n: PM.P.items.length })");
+  check("reloading keeps the project", !after.old && after.name === before.name && after.n === before.n, JSON.stringify(after));
+
   console.log("policy and console");
   const csp = await ev("window.__csp");
   check("no content policy violations", csp.length === 0, csp.join("; "));

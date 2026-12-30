@@ -72,6 +72,9 @@ a{color:inherit}
 .tmenu .c{font-size:12px;padding-top:1px;flex:none;min-width:3.6ch}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px}
+.toast.upd{left:auto;right:22px;transform:none}
+.toast.upd .x{text-decoration:none;font-size:17px;line-height:1}
+@media screen and (max-width:900px){.toast.upd{left:50%;right:auto;bottom:78px;transform:translateX(-50%);white-space:nowrap}}
 .xh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:33px;margin:2px 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
 .xh .sl{color:var(--ink);font-weight:400;padding-right:0}
 .xpop .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}

@@ -28,7 +28,7 @@ PM.css("risiken", `
 .risiken-pc{display:none}
 .hoch .risiken-top{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:10px 24px}
 .hoch .risiken-t{table-layout:fixed}
-.hoch .risiken-t col{width:54px!important}.hoch .risiken-t col:nth-child(1){width:26px!important}
+.hoch .risiken-t col{width:52px!important}.hoch .risiken-t :is(col:nth-child(4),col:nth-child(8)){width:63px!important}.hoch .risiken-t col:nth-child(1){width:26px!important}
 .hoch .risiken-t col:nth-child(2){width:172px!important}.hoch .risiken-t col:nth-child(7){width:auto!important}
 .hoch .risiken-t th{padding-left:4px;padding-right:4px;font-size:11px}.hoch .risiken-t .num{width:100%!important;padding-left:2px;padding-right:4px}
 .risiken-q .dtp{color:var(--mute)}

@@ -6,8 +6,8 @@
 const PM = window.PM = {};
 /* The name on the bar, in titles and in file names. */
 const NAME = PM.NAME = "PMsuite";
-/* What only the person running a copy knows (site.js): { legal, legalLabel, source }. Links must be http(s). */
-const SITE = PM.site = (() => { const s = window.PM_SITE && typeof window.PM_SITE === "object" ? window.PM_SITE : {}, url = v => typeof v === "string" && /^https?:\/\//i.test(v) ? v : ""; return { legal: url(s.legal), legalLabel: typeof s.legalLabel === "string" ? s.legalLabel.slice(0, 40) : "", source: url(s.source) }; })();
+/* What only the person running a copy knows (site.js): { legal, legalLabel, source }, links must be http(s). The deploy step adds a version. */
+const SITE = PM.site = (() => { const s = window.PM_SITE && typeof window.PM_SITE === "object" ? window.PM_SITE : {}, url = v => typeof v === "string" && /^https?:\/\//i.test(v) ? v : ""; return { legal: url(s.legal), legalLabel: typeof s.legalLabel === "string" ? s.legalLabel.slice(0, 40) : "", source: url(s.source), version: typeof s.version === "string" && /^[\w.-]{1,40}$/.test(s.version) ? s.version : "" }; })();
 const DAY = 864e5;
 
 // ---------------- language ----------------
@@ -776,6 +776,28 @@ function toast(text, action, fn) {
   el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, action ? 7000 : 3200);
 }
 PM.toast = toast;
+/* A page that stays open does not notice an update. It looks for the version in site.js now and then: when it comes back
+   to the front, every quarter of an hour, and before an export. A copy without a version never asks. */
+let askedAt = Date.now(), newer = false;
+PM.checkVersion = async (wait = 3e5) => {
+  if (!SITE.version || newer || !/^http/.test(location.protocol) || Date.now() - askedAt < wait) return newer;
+  askedAt = Date.now();
+  try { const r = await fetch("site.js", { cache: "no-store" }), m = r.ok ? (await r.text()).match(/"version":"([\w.-]{1,40})"/) : null; newer = !!m && m[1] !== SITE.version; } catch (e) {}
+  if (newer) {
+    const box = h("div.toast.upd.np", { role: "status" }, h("span", h("span.mkd"), L("Neue Version verfügbar", "New version available")),
+      h("button", { type: "button", onclick: async () => {
+        persist(); if (fileT) await writeFile();
+        /* only what is stored in the browser survives a reload */
+        if (LS && savedAt) location.reload(); else toast(L("Bitte zuerst als Datei speichern.", "Please save as a file first."));
+      } }, L("Neu laden", "Reload")),
+      h("button.x", { type: "button", title: L("Später", "Later"), "aria-label": L("Später", "Later"), onclick: () => box.remove() }, "×"));
+    document.body.append(box);
+  }
+  return newer;
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) PM.checkVersion(); });
+window.addEventListener("focus", () => PM.checkVersion());
+setInterval(() => { if (!document.hidden) PM.checkVersion(); }, 9e5);
 let popEl = null;
 function closePop() { if (!popEl) return; const done = popEl._done; popEl.remove(); popEl = null; document.removeEventListener("pointerdown", popOut, true); document.removeEventListener("keydown", popKey, true); if (done) done(); }
 function popOut(e) { if (popEl && !popEl.contains(e.target) && !(popEl._a && popEl._a.contains(e.target))) closePop(); }

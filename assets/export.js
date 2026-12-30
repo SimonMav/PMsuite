@@ -400,6 +400,7 @@ async function run(fmt, all) {
   } finally { busy = false; }
 }
 function menu(anchor) {
+  PM.checkVersion(2e4);
   const P = PM.P, v = P.view || (P.view = {}), xp = xpOf();
   const dpi = { get v() { return String(v.dpi || 300); }, set v(x) { v.dpi = Number(x) || 300; } };
   const b = (label, fmt, title, all) => h("button", { type: "button", title: title || null, onclick: () => { PM.closePop(); run(fmt, all); } }, label);

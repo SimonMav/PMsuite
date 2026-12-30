@@ -3,7 +3,7 @@
    needs nothing of its own. The project travels in the file as a custom XML part, which Word keeps when it saves. */
 (() => {
 "use strict";
-const { L, h } = PM, { laid, pack, unpack, zip, unzip, CRC, b64, unb64, clean, toBlob, MM } = PM.exp.kit, { chart, shapesOf, group, span, shift, recorder, esc, hex } = PM.office;
+const { L, h } = PM, { laid, pack, unpack, zip, unzip, CRC, b64, unb64, clean, toBlob, MM } = PM.exp.kit, { chart, shapesOf, group, span, shift, hyphened, recorder, esc, hex } = PM.office;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const FONT = "Arial", INK = "111111", MUTE = "5D5B57", LINE = "DCDAD5";
 /* Archivo is not on other people's computers. Arial runs a little wider, so sizes are taken down by this much. */
@@ -87,6 +87,7 @@ function reader(sh, art) {
         if (!/pre/.test(cs.whiteSpace)) t = t.replace(/[ \t\r\n]+/g, " ");
         if (!out.length || /\s$/.test(out[out.length - 1].t)) t = t.replace(/^ +/, "");
         if (cs.textTransform === "uppercase") t = t.toUpperCase();
+        if (!/^(Heading|Title|Figure)/.test(st)) t = hyphened(t, Math.round(parseFloat(cs.fontSize) * 0.75 * K * 2) / 1.5, Number(cs.fontWeight) >= 600, width - 3);
         if (t) add(run(box && box.pad ? "\u00a0" + t + "\u00a0" : t, rpr(cs, st, box || {})), t); return;
       }
       if (n.nodeType !== 1 || !shown(n)) return;
@@ -231,7 +232,7 @@ function reader(sh, art) {
     if (isPic(el)) return rect(el).width > 1 ? [para(c.st, "<w:r>" + picture(el, c.w) + "</w:r>")] : [];
     if (el.matches("table")) return table(el, c);
     if (el.matches(".toc")) return contents(el);
-    if (el.matches(".bl")) return kids(el).map(li => runs([li], "Bullet", c.w)).filter(r => r.length).map(r => para(el.matches(".no") ? "BulletNo" : "Bullet", r.map(x => x.x).join("")));
+    if (el.matches(".bl")) return kids(el).map(li => runs([li], "Bullet", c.w - 19)).filter(r => r.length).map(r => para(el.matches(".no") ? "BulletNo" : "Bullet", r.map(x => x.x).join("")));
     const cs = css(el), ks = kids(el);
     if (parseFloat(cs.borderLeftWidth) > 0 && parseFloat(cs.borderRightWidth) > 0 && !flat(el)) return boxed(el, c);
     if (flat(el)) { const p = paragraph([el], el, c); return p ? [p] : []; }

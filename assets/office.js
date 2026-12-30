@@ -156,6 +156,17 @@ const shift = (s, d) => { if (s.text) s.y += d; else if (s.box) s.box[1] += d; e
 /* how wide a text runs in Word's font, and how much smaller it has to be for its longest word to fit in */
 let ruler = null;
 const inArial = (t, r) => { ruler = ruler || document.createElement("canvas").getContext("2d"); ruler.font = (r.b ? "bold " : "") + r.size * K + "px Arial, Helvetica, sans-serif"; return ruler.measureText(t).width; };
+/* Word does not hyphenate, and cuts a word that is too long for its line anywhere. Such a word is laid out here in the same
+   font and width, and gets a soft hyphen wherever the browser breaks it. */
+let probe = null;
+const hyphened = (text, size, b, room) => String(text).replace(/[^\s\u00ad-]{6,}/g, (word, at0, all) => {
+  if (inArial(word + (all[at0 + word.length] === "\u00ad" ? "-" : ""), { size: size / K, b }) <= room) return word;
+  if (!probe) { probe = document.createElement("div"); probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:auto;-webkit-hyphens:auto;padding:0;border:0"; }
+  probe.lang = PM.lang; probe.style.font = (b ? "bold " : "") + size + "px/1.5 Arial, Helvetica, sans-serif"; probe.style.width = Math.max(8, room) + "px"; probe.textContent = word; document.body.append(probe);
+  const n = probe.firstChild, r = document.createRange(); let out = "", at = null;
+  for (let i = 0; i < word.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); const y = r.getBoundingClientRect().top; if (at != null && y > at + size / 2 && !/[*:/]$/.test(out)) out += "\u00ad"; at = y; out += word[i]; }
+  probe.remove(); return out;
+});
 const squeeze = (runs, room) => { const wide = Math.max(1, ...runs.flatMap(r => r.t.split(/[\s\u00ad-]+/).map(w => inArial(w, r)))); return wide > room ? Math.max(0.8, room / wide) : 1; };
 /* Lines of one kind that follow each other become one shape: a grid is then one thing to click, not fifty. */
 function joined(list) {
@@ -211,5 +222,5 @@ function recorder() {
     stroke() { const last = list[list.length - 1]; if (last && last.cmds && last.fill && last.cmds.length === path.length && path[path.length - 1][0] === "Z") { last.line = hex(c.strokeStyle); last.w = c.lineWidth; } else list.push({ cmds: [...path], line: hex(c.strokeStyle), w: c.lineWidth, dash: dash.length ? "dash" : null }); } };
   return c;
 }
-PM.office = { chart, shapesOf, group, span, shift, recorder, esc, hex };
+PM.office = { chart, shapesOf, group, span, shift, hyphened, recorder, esc, hex };
 })();

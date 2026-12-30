@@ -124,6 +124,10 @@ The folder is a static site: no install, no environment needed to run it. It wor
   no framing by other sites. A tool that needs anything from another server has to change the policy first.
 - One deploy step, `node scripts/site.mjs`, which writes `site.js` from the project's environment variables.
 
+The deploy step also gives the site a version, a fingerprint of its files. A page that is still open after an update reads
+`site.js` again from the same address now and then and offers to load the new version. Without the deploy step there is no
+version and no question.
+
 What identifies the operator of a copy is not in the code. Set it where the copy is hosted:
 
 | Variable | What it does |
