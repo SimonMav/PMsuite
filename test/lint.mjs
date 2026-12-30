@@ -13,7 +13,7 @@ for (const f of files) if (!listed.includes(f)) fail("tools/" + f + ".js is not 
 for (const id of listed) if (!files.includes(id)) fail("index.html loads tools/" + id + ".js, which does not exist");
 for (const id of listed) if (!["home", "handbuch"].includes(id) && !grouped.includes(id)) fail(id + " is in no group in assets/core.js");
 for (const id of grouped) if (!files.includes(id)) fail("group lists " + id + ", which has no file");
-for (const f of ["index.html", "assets/app.css", "assets/core.js", "assets/export.js", ...files.map(x => "tools/" + x + ".js")]) {
+for (const f of ["index.html", "assets/app.css", "assets/core.js", "assets/export.js", "assets/office.js", "assets/word.js", ...files.map(x => "tools/" + x + ".js")]) {
   const hit = read(f).match(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+|url\(\s*["']?https?:\/\/[^)"']+|@import\s+[^;]*https?:|fetch\(\s*["']https?:\/\/[^"']+/);
   if (hit) fail(f + " loads from another host: " + hit[0].slice(0, 80));
 }

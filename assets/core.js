@@ -300,7 +300,7 @@ PM.remove = () => {
 const slug = PM.slug = s => (String(s || "Projekt").normalize("NFKD").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "Projekt");
 const fileBlob = PM.fileBlob = () => new Blob([JSON.stringify(P, null, 1)], { type: "application/json" });
 const fileName = PM.fileName = () => slug(P.name) + "." + NAME.toLowerCase() + ".json";
-const FILES = ".json,.jpg,.jpeg,.png,.pdf,.csv,.txt";
+const FILES = ".json,.jpg,.jpeg,.png,.pdf,.docx,.csv,.txt";
 /* Handle and content are taken when the call is made: the project may change while the file is being written. */
 async function writeFile() {
   clearTimeout(fileT); fileT = 0;
@@ -320,7 +320,7 @@ PM.saveFile = async () => {
   }
   const a = h("a", { href: URL.createObjectURL(fileBlob()), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
-/* Opens a project from any file that carries one: the JSON file, an exported JPG, PNG or PDF, or a CSV table.
+/* Opens a project from any file that carries one: the JSON file, an exported JPG, PNG, PDF or Word file, or a CSV table.
    Only a JSON file stays connected for writing. */
 async function importFile(file, handle) {
   const none = () => toast(L("In dieser Datei ist kein Projekt.", "This file holds no project."));
@@ -334,7 +334,7 @@ async function importFile(file, handle) {
 PM.importFile = importFile;
 PM.openFile = async () => {
   if (window.showOpenFilePicker) {
-    try { const [fh] = await window.showOpenFilePicker({ types: [{ description: NAME, accept: { "application/json": [".json"], "image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "application/pdf": [".pdf"], "text/csv": [".csv"] } }] }); await importFile(await fh.getFile(), fh); return; }
+    try { const [fh] = await window.showOpenFilePicker({ types: [{ description: NAME, accept: { "application/json": [".json"], "image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "application/pdf": [".pdf"], "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"], "text/csv": [".csv"] } }] }); await importFile(await fh.getFile(), fh); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
   const inp = h("input", { type: "file", accept: FILES, hidden: true, onchange: async () => { const f = inp.files[0]; inp.remove(); if (f) importFile(f); } });
@@ -427,7 +427,7 @@ let lives = [], fkN = 0, liveRAF = 0;
 /* A region that recomputes after every change: PM.live(() => PM.fmt.eur(total())) or with a tag: PM.live("td.num", fn) */
 PM.live = (a, b) => {
   const fn = b || a, el = b ? h(a) : h("span.live");
-  const run = () => { let v; try { v = fn(); } catch (e) { console.error(e); v = "–"; } el.replaceChildren(...[].concat(v == null ? [] : v).map(x => x instanceof Node ? x : String(x))); };
+  const run = () => { let v; try { v = fn(); } catch (e) { console.error(e); v = "–"; } el.replaceChildren(...[].concat(v).filter(x => x != null).map(x => x instanceof Node ? x : String(x))); };
   run(); lives.push({ el, run }); return el;
 };
 function refreshLives() {
@@ -685,9 +685,9 @@ ui.boxtree = (root, o = {}) => {
     h("div.btcols", { style: { "--n": (root.kids || []).length } }, (root.kids || []).map(k => h("div.btcol", box(k, 1), k.kids && k.kids.length ? h("ul.btlist", k.kids.map(c => sub(c, 2))) : null))));
 };
 
-/* Bar chart of the schedule as SVG. o: { level: "phase" | "all", w, row, labels, today } */
+/* Bar chart of the schedule as SVG. o: { level: "phase" | "all", w, row, labels, today, from, to } from and to pick the rows */
 PM.gantt = (p = P, o = {}) => {
-  const rows = PM.wbs(p).filter(r => o.level === "phase" ? r.level === 0 : true), sp = PM.span(p);
+  const rows = PM.wbs(p).filter(r => o.level === "phase" ? r.level === 0 : true).slice(o.from || 0, o.to), sp = PM.span(p);
   if (!sp || !rows.length) return h("div.empty", L("Noch keine Termine", "No dates yet"));
   const mss = o.ms ? PM.milestones(p) : [];
   const W = o.w || 1000, rh = o.row || 22, lab = o.labels === false ? 0 : (o.labW || 250), top = 26 + (mss.length ? rh : 0), s0 = toD(sp.s), e0 = toD(sp.e) + 1, pad = 10;
@@ -721,14 +721,48 @@ PM.gantt = (p = P, o = {}) => {
   if (o.today !== false && ts >= s0 && ts <= e0) g.append(svg("line.gtd", { x1: x(ts), x2: x(ts), y1: 18, y2: H - 4 }));
   return g;
 };
+/* The whole bar chart in drawings that each fit on a landscape page: rows get a little closer first, then the chart
+   goes on in a second drawing with its own time axis. room: height of one drawing in its own units. */
+PM.ganttPages = (p = P, o = {}, room = 580) => {
+  const rows = PM.wbs(p), n = rows.length, cap = rh => Math.floor((room - 34) / rh), full = o.row || 22;
+  let row = full; while (cap(row) < n && row > 16) row -= 0.5;
+  if (cap(row) >= n) return [PM.gantt(p, { ...o, level: "all", row })];
+  const per = Math.ceil(n / Math.ceil(n / cap(full))), out = [];
+  for (let a = 0; a < n;) {
+    let b = Math.min(n, a + per);
+    while (b < n && b > a + 1 && rows[b - 1].kids) b--;   /* a group does not end a page without its rows */
+    out.push(PM.gantt(p, { ...o, level: "all", row: full, from: a, to: b })); a = b;
+  }
+  return out;
+};
+/* A box chart a little taller than the page is drawn smaller, so that it stays in one piece. room: height left for it in px */
+PM.fitTree = (el, room) => {
+  const a = h("div"), b = h("div"), tall = () => b.getBoundingClientRect().top - a.getBoundingClientRect().top;
+  el.before(a); el.after(b);
+  let z = 1; while (tall() > room && z > 0.58) { z -= 0.04; el.style.zoom = z.toFixed(2); }
+  if (tall() > room) { z = 1; el.style.zoom = ""; }
+  a.remove(); b.remove(); return z;
+};
 const dia = PM.dia = (x, y, r) => svg("path.dia", { d: "M" + x + " " + (y - r) + "L" + (x + r) + " " + y + "L" + x + " " + (y + r) + "L" + (x - r) + " " + y + "Z" });
 const clip = (s, n) => s.length > n ? s.slice(0, Math.max(1, n - 1)).trimEnd() + "…" : s;
 PM.clip = clip;
 
-/* A date field prints in the browser's own format (mm/dd/yyyy on an American system). On paper it is replaced by text
-   in the format the sheets use. */
-window.addEventListener("beforeprint", () => document.querySelectorAll("input.dt").forEach(el => { const nx = el.nextElementSibling; if (!nx || !nx.classList.contains("dtp")) el.after(h("span.dtp", PM.fmt.d(el.value))); }));
-window.addEventListener("afterprint", () => document.querySelectorAll(".dtp").forEach(el => el.remove()));
+/* On paper some fields are replaced by text: a date field prints in the browser's own format (mm/dd/yyyy on an American
+   system), a name or a choice is cut off where the column is narrow. */
+const AS_TEXT = PM.AS_TEXT = "input.dt,input.who,td>select.sl";
+PM.asText = el => h("span.dtp", el.matches(".dt") ? PM.fmt.d(el.value) : el.matches(".sl") ? (el.selectedOptions[0] || {}).textContent || "" : el.value);
+/* Landscape paper: 271 x 186 mm inside the margins. The sheet's head takes the rest of the height. */
+const LAND = { w: 1024, room: 605 };
+window.addEventListener("beforeprint", () => {
+  document.querySelectorAll(AS_TEXT).forEach(el => { const nx = el.nextElementSibling; if (!nx || !nx.classList.contains("dtp")) el.after(PM.asText(el)); });
+  /* box charts are measured at the width of the paper; on a narrow window they are laid out differently and stay as they are */
+  if (window.matchMedia("(max-width:1000px)").matches) return;
+  document.querySelectorAll(".sheet .bt").forEach(el => {
+    const c = el.cloneNode(true), box = h("div", { style: { position: "absolute", left: "0", top: "0", width: LAND.w + "px", visibility: "hidden" } }, c);
+    el.closest(".desk").append(box); const z = PM.fitTree(c, LAND.room); box.remove(); if (z < 1) el.style.zoom = z.toFixed(2);
+  });
+});
+window.addEventListener("afterprint", () => { document.querySelectorAll(".dtp").forEach(el => el.remove()); document.querySelectorAll(".sheet .bt").forEach(el => { el.style.zoom = ""; }); });
 
 // ---------------- toast, menu ----------------
 let toastT = 0;

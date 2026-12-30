@@ -1,6 +1,7 @@
 /* Export and import, shared by every tool.
-   Out: the sheet in view as JPG or PNG, all sheets of the current plan as PDF, the project as JSON, tables as CSV.
-   In:  any of those files again. JPG, PNG and PDF carry the whole project inside them.
+   Out: the sheet in view as JPG or PNG, all sheets of the current plan or of the handbook as PDF or Word (assets/word.js),
+        the project as JSON, tables as CSV.
+   In:  any of those files again. JPG, PNG, PDF and Word files carry the whole project inside them.
    A plan made of ordinary sheets needs nothing for this: its sheets are drawn from the page as they would print.
    A tool that draws its own paper registers  xp: { pages(dpi) => [{ W, H, name, draw() => canvas }], current() => index, csv() => text }
    with W and H in millimetres. */
@@ -141,6 +142,7 @@ async function read(file) {
   if (b[0] === 0xFF && b[1] === 0xD8) return jpegRead(b);
   if (b[0] === 0x89 && b[1] === 0x50) return pngRead(b);
   if (b[0] === 0x25 && b[1] === 0x50) return pdfRead(b);
+  if (b[0] === 0x50 && b[1] === 0x4B) return PM.word.read(b);
   const txt = dec.decode(b).replace(/^﻿/, "");
   if (/^\s*[{[]/.test(txt)) { const j = JSON.parse(txt); return j && Array.isArray(j.items) ? j : j && Array.isArray(j.rows) ? fromLegacy(j) : j && j.project && Array.isArray(j.project.items) ? j.project : null; }
   const p = parseCSV(txt); if (p) p.name = name.replace(/\.[^.]+$/, "") || "CSV"; return p;
@@ -218,55 +220,80 @@ function copyOf(block) {
     const d = dst[i];
     if (s instanceof HTMLInputElement) {
       if (s.type === "checkbox" || s.type === "radio") { if (s.checked) d.setAttribute("checked", ""); else d.removeAttribute("checked"); }
-      else { d.setAttribute("value", s.value); if (s.type === "date") { const nx = s.nextElementSibling; if (!nx || !nx.classList.contains("dtp")) d.after(h("span.dtp", PM.fmt.d(s.value))); } }
+      else d.setAttribute("value", s.value);
     } else if (s instanceof HTMLSelectElement) [...d.options].forEach((o, k) => { if (k === s.selectedIndex) o.setAttribute("selected", ""); else o.removeAttribute("selected"); });
     else if (s instanceof HTMLTextAreaElement) d.textContent = s.value;
     else if (s instanceof HTMLCanvasElement) { try { const im = h("img", { src: s.toDataURL("image/png") }); im.style.cssText = "display:block;width:" + s.clientWidth + "px;height:" + s.clientHeight + "px"; d.replaceWith(im); } catch (e) {} }
+    if (s.chart) d.chart = s.chart; if (s.shapes) d.shapes = s.shapes;
+    if (s.matches(PM.AS_TEXT)) { const nx = s.nextElementSibling; if (!nx || !nx.classList.contains("dtp")) d.after(PM.asText(s)); }
     ["contenteditable", "tabindex", "spellcheck", "draggable", "list"].forEach(a => d.removeAttribute && d.removeAttribute(a));
   });
   c.querySelectorAll(".np").forEach(x => x.remove());
   c.removeAttribute("id");
   return c;
 }
-/* Where a sheet may be cut into pages: not through a table row, a field, a box or a drawing, and not right under a heading. */
+/* Cuts a sheet into pages: not through a table row, a field, a box, a drawing or whatever else the styles keep together,
+   not right under a heading or a group row, and not between the last row and the total. A table that goes on repeats its
+   head. Returns [{ y0, y1, head: [top, bottom] | null }]. */
 function cuts(box, total, pageH) {
   const top = box.getBoundingClientRect().top, SEL = "tr,li,.fld,.bx,.h2,svg,.fig,p,.sigs,.big";
-  const iv = [...box.querySelectorAll(SEL)].filter(el => !el.querySelector(SEL) || el.classList.contains("h2")).map(el => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top, el.classList.contains("h2")]; }).filter(([a, b]) => b - a > 1 && b - a < pageH * 0.9);
-  const out = [0]; let y0 = 0;
-  while (total - y0 > pageH + 0.5) {
-    let y = y0 + pageH;
-    for (let moved = true, n = 0; moved && n < 60; n++) { moved = false; for (const [a, b, head] of iv) if (a > y0 + 1 && ((a < y - 0.5 && b > y + 0.5) || (head && b <= y + 0.5 && y - b < 16))) { y = a; moved = true; } }
-    if (y < y0 + pageH * 0.3) y = y0 + pageH;
-    out.push(y); y0 = y;
+  const at = el => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; }, fits = ([a, b]) => b - a > 1 && b - a < pageH * 0.9;
+  const leaf = [...box.querySelectorAll(SEL)].filter(el => !el.querySelector(SEL)), kept = [...box.querySelectorAll("*")].filter(el => !(el instanceof SVGElement) && getComputedStyle(el).breakInside === "avoid");
+  const iv = [...new Set([...leaf, ...kept])].map(at).filter(fits);
+  const stick = [...box.querySelectorAll(".h2,.ap-h,.tb thead,.tb tr.grp,.tb tbody:has(+tfoot)>tr:last-child")].map(el => [...at(el), el.matches(".h2,.ap-h") ? 16 : 3]).filter(fits);
+  const heads = [...box.querySelectorAll(".tb")].filter(t => t.tHead).map(t => ({ h: at(t.tHead), end: at(t)[1] })).filter(t => t.h[1] - t.h[0] > 1);
+  const out = []; let y0 = 0, head = null;
+  while (total - y0 > 0.5) {
+    const room = pageH - (head ? head[1] - head[0] : 0);
+    if (total - y0 <= room + 0.5) { out.push({ y0, y1: total, head }); break; }
+    let y = y0 + room;
+    for (let moved = true, n = 0; moved && n < 80; n++) {
+      moved = false;
+      for (const [a, b] of iv) if (a > y0 + 1 && a < y - 0.5 && b > y + 0.5) { y = a; moved = true; }
+      for (const [a, b, gap] of stick) if (a > y0 + 1 && b <= y + 0.5 && y - b < gap) { y = a; moved = true; }
+    }
+    if (y < y0 + room * 0.3) y = y0 + room;
+    y = Math.max(y0 + 1, Math.floor(y)); out.push({ y0, y1: y, head });
+    const t = heads.find(t => y > t.h[1] + 1 && y < t.end - 1); head = t ? t.h : null; y0 = y;
   }
-  out.push(total); return out;
+  return out;
 }
-const xmlSafe = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "");
-/* One sheet of the page, laid out on paper. Returns its pages: [{ W, H, name, draw(dpi) }]. paged: false gives one page as long as the sheet. */
-async function drawn(block, id, paged) {
+const xmlSafe = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
+/* One sheet of the page laid out on paper, out of sight. body can be measured until done() is called;
+   part() draws any piece of it (in px) onto a canvas context, also later. */
+async function laid(block, id) {
   const land = block.matches(".land,.wide,.map"), pp = PAPER(land), w = Math.round((pp.W - 2 * pp.mx) * MM), pageH = (pp.H - pp.mt - pp.mb) * MM;
   const css = cssFor(await pageCSS(), w, pageH);
   const host = h("div"); host.style.cssText = "position:fixed;left:-30000px;top:0;width:" + w + "px;visibility:hidden;pointer-events:none;contain:layout";
   const root = host.attachShadow({ mode: "open" }), body = h("div.xbody", h("main.desk.t-" + id, copyOf(block)));
   root.append(h("style", css), body); document.body.append(host);
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  const total = Math.ceil(body.getBoundingClientRect().height), ys = paged ? cuts(body, total, pageH) : [0, total];
-  const xhtml = xmlSafe(new XMLSerializer().serializeToString(body));
-  host.remove();
+  body.querySelectorAll(".bt").forEach(el => PM.fitTree(el, pageH - (el.getBoundingClientRect().top - body.getBoundingClientRect().top) - 2));
+  const total = Math.ceil(body.getBoundingClientRect().height), xhtml = xmlSafe(new XMLSerializer().serializeToString(body));
   const style = "<style>" + css.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>";
   const h1 = block.querySelector(".sh h1"), title = clean(h1 ? h1.lastChild.textContent : (block.querySelector(".cvk span") || {}).textContent);
-  return ys.slice(0, -1).map((y0, k) => {
-    const y1 = ys[k + 1], H = paged ? pp.H : Math.max(40, (y1 - y0) / MM + pp.mt + pp.mb);
-    return { W: pp.W, H, name: title, async draw(dpi) {
-      let s = dpi / 96; const lim = 15000 / Math.max(pp.W * MM, H * MM); if (s > lim) s = lim;
-      const cv = document.createElement("canvas"); cv.width = Math.round(pp.W * MM * s); cv.height = Math.round(H * MM * s);
-      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
-      const pw = Math.round(w * s), ph = Math.max(1, Math.round((y1 - y0) * s));
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + pw + '" height="' + ph + '" viewBox="0 ' + y0 + " " + w + " " + (y1 - y0) + '">' + style + '<foreignObject x="0" y="0" width="' + w + '" height="' + total + '">' + xhtml + "</foreignObject></svg>";
+  return { block, body, land, pp, w, pageH, total, title, done: () => host.remove(),
+    async part(g, x, y, pw, ph, dx, dy, s) {
+      const W = Math.max(1, Math.round(pw * s)), H = Math.max(1, Math.round(ph * s));
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="' + [x, y, pw, ph].join(" ") + '">' + style + '<foreignObject x="0" y="0" width="' + w + '" height="' + total + '">' + xhtml + "</foreignObject></svg>";
       const img = new Image(); img.decoding = "sync";
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("svg")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
       if (img.decode) await img.decode().catch(() => {});
-      g.drawImage(img, Math.round(pp.mx * MM * s), Math.round(pp.mt * MM * s), pw, ph);
+      g.drawImage(img, dx, dy, W, H);
+    } };
+}
+/* The pages of a sheet: [{ W, H, name, draw(dpi) }]. paged: false gives one page as long as the sheet. */
+async function drawn(block, id, paged) {
+  const sh = await laid(block, id), { pp, w, total } = sh, ps = paged ? cuts(sh.body, total, sh.pageH) : [{ y0: 0, y1: total, head: null }];
+  sh.done();
+  return ps.map(({ y0, y1, head }) => {
+    const hh = head ? head[1] - head[0] : 0, H = paged ? pp.H : Math.max(40, (y1 - y0) / MM + pp.mt + pp.mb);
+    return { W: pp.W, H, name: sh.title, async draw(dpi) {
+      let s = dpi / 96; const lim = 15000 / Math.max(pp.W * MM, H * MM); if (s > lim) s = lim;
+      const cv = document.createElement("canvas"); cv.width = Math.round(pp.W * MM * s); cv.height = Math.round(H * MM * s);
+      const g = cv.getContext("2d"), x = Math.round(pp.mx * MM * s), y = Math.round(pp.mt * MM * s); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+      if (head) await sh.part(g, 0, head[0], w, hh, x, y, s);
+      await sh.part(g, 0, y0, w, y1 - y0, x, y + Math.round(hh * s), s);
       return cv;
     } };
   });
@@ -292,11 +319,14 @@ function loadPdf() {
 }
 const toBlob = (cv, type) => new Promise((res, rej) => { try { cv.toBlob(b => b ? res(b) : rej(new Error("canvas")), type, 0.93); } catch (e) { rej(e); } });
 let busy = false;
-async function run(fmt) {
+/* all: the whole handbook, whatever plan is open */
+async function run(fmt, all) {
   if (busy) return; busy = true;
   PM.persist();
-  const P = PM.P, def = cur(), xp = xpOf(), id = PM.route(), dpi = Number(P.view && P.view.dpi) || 300;
-  const sl = s => s ? PM.slug(s) : "", base = PM.slug(P.name), plan = def ? sl(def.title()) : "";
+  all = all || PM.route() === "handbuch" && (fmt === "pdf" || fmt === "docx");
+  const P = PM.P, def = all ? null : cur(), xp = all ? null : xpOf(), id = all ? "handbuch" : PM.route(), dpi = Number(P.view && P.view.dpi) || 300;
+  const sl = s => s ? PM.slug(s) : "", base = PM.slug(P.name), plan = all ? sl(L("Projekthandbuch", "Project handbook")) : def ? sl(def.title()) : "";
+  const sheets = () => all ? PM.handbook() : sheetBlocks();
   const named = (pg, ext, extra) => [base, sl(pg && pg.name) || plan, extra].filter(Boolean).join("_") + "." + ext;
   try {
     if (fmt === "json") { download(PM.fileName(), PM.fileBlob()); return; }
@@ -305,7 +335,7 @@ async function run(fmt) {
       if (!txt) { PM.toast(L("Auf diesem Blatt steht keine Tabelle.", "There is no table on this sheet.")); return; }
       download([base, plan].filter(Boolean).join("_") + ".csv", new Blob([txt], { type: "text/csv" })); return;
     }
-    PM.toast(fmt === "pdf" ? L("PDF wird erstellt …", "Building PDF …") : L("Datei wird erstellt …", "Building file …"));
+    PM.toast(fmt === "pdf" ? L("PDF wird erstellt …", "Building PDF …") : fmt === "docx" ? L("Word-Datei wird erstellt …", "Building Word file …") : L("Datei wird erstellt …", "Building file …"));
     await new Promise(r => setTimeout(r, 30));
     if (fmt === "jpg" || fmt === "png") {
       let pg;
@@ -314,11 +344,15 @@ async function run(fmt) {
       const raw = await toBlob(await pg.draw(dpi), fmt === "jpg" ? "image/jpeg" : "image/png");
       download(named(pg, fmt, dpi + "dpi"), fmt === "jpg" ? await jpegWithData(raw, dpi, P) : await pngWithData(raw, dpi, P)); return;
     }
+    if (fmt === "docx") {
+      const blocks = xp && xp.pages ? [await PM.word.sheetOf(def, await xp.pages())] : sheets(); if (!blocks.length) throw new Error("nothing");
+      download([base, plan].filter(Boolean).join("_") + ".docx", await PM.word.build(blocks, id, { title: P.name || PM.NAME, subject: def ? def.title() : L("Projekthandbuch", "Project handbook") })); return;
+    }
     if (fmt === "pdf") {
       let lib; try { lib = await loadPdf(); } catch (e) { PM.toast(L("Die PDF-Bibliothek konnte nicht geladen werden.", "The PDF library could not be loaded.")); return; }
       let pages = [];
       if (xp && xp.pages) pages = await xp.pages();
-      else for (const b of sheetBlocks()) pages.push(...await drawn(b, id, true));
+      else for (const b of sheets()) pages.push(...await drawn(b, id, true));
       if (!pages.length) throw new Error("nothing");
       let doc = null;
       for (const pg of pages) {
@@ -329,7 +363,7 @@ async function run(fmt) {
         cv.width = cv.height = 0;
       }
       const { flag, data } = await pack(P);
-      doc.setProperties({ title: P.name || PM.NAME, subject: def ? def.title() : "", creator: PM.NAME, keywords: "BALKENPLAN1:" + flag + ":" + b64(data) });
+      doc.setProperties({ title: P.name || PM.NAME, subject: def ? def.title() : plan ? L("Projekthandbuch", "Project handbook") : "", creator: PM.NAME, keywords: "BALKENPLAN1:" + flag + ":" + b64(data) });
       download([base, plan].filter(Boolean).join("_") + ".pdf", doc.output("blob")); return;
     }
   } catch (e) {
@@ -340,17 +374,19 @@ async function run(fmt) {
 function menu(anchor) {
   const P = PM.P, v = P.view || (P.view = {}), xp = xpOf();
   const dpi = { get v() { return String(v.dpi || 300); }, set v(x) { v.dpi = Number(x) || 300; } };
-  const b = (label, fmt, title) => h("button", { type: "button", title: title || null, onclick: () => { PM.closePop(); run(fmt); } }, label);
-  const many = !xp && sheetBlocks().length > 1;
+  const b = (label, fmt, title, all) => h("button", { type: "button", title: title || null, onclick: () => { PM.closePop(); run(fmt, all); } }, label);
+  const many = !xp && sheetBlocks().length > 1, book = PM.route() === "handbuch";
   PM.pop(anchor, [
     h("div.xh", h("span", many ? L("Blatt im Blick", "Sheet in view") : xp ? L("Aktuelle Seite", "Current page") : L("Dieses Blatt", "This sheet")),
       ui.select(dpi, "v", [["300", "300 dpi"], ["200", "200 dpi"], ["150", "150 dpi"]], { label: L("Auflösung", "Resolution") })),
-    h("div.pgrid", b("JPG", "jpg"), b("PNG", "png"), b("PDF", "pdf", L("Alle Seiten", "All pages"))),
+    h("div.pgrid", b("JPG", "jpg"), b("PNG", "png"), book ? null : [b("PDF", "pdf", L("Alle Seiten", "All pages")), b("Word", "docx", L("Text, Tabellen, Diagramme und Formen bleiben bearbeitbar", "Text, tables, charts and shapes stay editable"))]),
+    h("div.xh", h("span", L("Projekthandbuch", "Project handbook"))),
+    h("div.pgrid", b("PDF", "pdf", L("Alle Pläne", "All plans"), true), b("Word", "docx", L("Alle Pläne", "All plans"), true)),
     h("div.xh", h("span", L("Daten", "Data"))),
     h("div.pgrid", b("JSON", "json", L("Das ganze Projekt", "The whole project")), b("CSV", "csv", L("Tabellen dieses Plans, für Excel", "Tables of this plan, for Excel"))),
-    h("p", L("JPG, PNG, PDF und JSON enthalten das ganze Projekt: „Öffnen“ lädt es aus jeder dieser Dateien.", "JPG, PNG, PDF and JSON carry the whole project: “Open” loads it from any of these files."))
+    h("p", L("Alle Dateien außer CSV enthalten das ganze Projekt: „Öffnen“ lädt es wieder, ohne Änderungen, die in Word gemacht wurden.", "Every file except CSV carries the whole project: “Open” loads it again, without changes made in Word."))
   ], { cls: "xpop", right: true });
 }
 
-PM.exp = { menu, run, read, structureCSV, pack, pages: async () => { const xp = xpOf(); if (xp && xp.pages) return xp.pages(); const out = []; for (const b of sheetBlocks()) out.push(...await drawn(b, PM.route(), true)); return out; } };
+PM.exp = { menu, run, read, structureCSV, pack, kit: { laid, pack, unpack, zip, unzip, CRC, b64, unb64, xmlSafe, clean, toBlob, MM }, pages: async () => { const xp = xpOf(); if (xp && xp.pages) return xp.pages(); const out = []; for (const b of sheetBlocks()) out.push(...await drawn(b, PM.route(), true)); return out; } };
 })();

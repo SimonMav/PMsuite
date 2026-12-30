@@ -26,6 +26,7 @@ PM.css("risiken", `
 .risiken-q .who{width:16ch;flex:1}
 .risiken-q .risiken-ps{flex:1 1 100%}
 .risiken-pc{display:none}
+.risiken-q .dtp{color:var(--mute)}
 .risiken-k{font-size:11px;font-weight:600;color:var(--mute);padding:6px 8px 0;line-height:1}
 .risiken-k+.ed{padding-top:2px}
 @media screen and (max-width:760px){.risiken-top{grid-template-columns:minmax(0,1fr)}}
@@ -84,6 +85,9 @@ PM.register({
       g.append(svg("text.q", { x: x1, y: H - 3, "text-anchor": "end" }, L("Eintrittswahrscheinlichkeit", "Probability")), svg("text.q", { x: 0, y: 9 }, L("Risikokosten €", "Risk cost €")));
       R.forEach((r, i) => g.append(svg("g.pt" + (i === drag ? ".on" : ""), { "data-i": String(i), transform: "translate(" + X(Math.min(100, num(r.p))).toFixed(1) + " " + Y(Math.min(top, num(r.kosten))).toFixed(1) + ")" },
         svg("title", (r.titel || "") + " · " + fmt.eur(val(r))), svg("circle", { r: 11 }), svg("text", { y: 4 }, String(i + 1)))));
+      g.chart = () => ({ xy: true, x: { min: 0, max: 100, step: 20, title: L("Eintrittswahrscheinlichkeit %", "Probability %") }, y: { min: 0, max: top, step: st, title: L("Risikokosten €", "Risk cost €"), format: "#,##0" }, series: [
+        ...[0.05, 0.15, 0.35].map(f => { const v = top * f, pts = []; for (let p = Math.max(2, Math.ceil(v * 100 / top)); p <= 100; p += p < 20 ? 2 : 5) pts.push([p, Math.round(v * 100 / p)]); pts.push([100, Math.round(v)]); (pts.find(q => q[0] >= 88) || pts[0])[2] = fmt.eur(v); return { name: L("Risikowert ", "Risk value ") + fmt.eur(v), color: "#5d5b57", line: 0.75, dash: "sysDot", smooth: true, points: pts, labelPos: "t", labelColor: "#5d5b57" }; }),
+        { name: L("Risiken", "Risks"), color: "#111111", fill: "#dcdad5", marker: 17, labelPos: "ctr", labelBold: true, points: R.map((r, i) => [Math.min(100, num(r.p)), num(r.kosten), String(i + 1), (i + 1) + " " + (r.titel || "")]) }] });
       return g;
     };
     const matrix = PM.live("div.risiken-m", draw);

@@ -75,6 +75,7 @@ a{color:inherit}
 .xh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:33px;margin:2px 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
 .xh .sl{color:var(--ink);font-weight:400;padding-right:0}
 .xpop .pgrid+.xh{margin-top:10px}
+.xpop .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 /* ---------- desk and sheet ---------- */
 .desk{min-height:calc(100vh - 68px);padding:22px max(2vw,14px) 70px}
@@ -213,6 +214,7 @@ a.bx.lv0:hover{background:var(--red);border-color:var(--red);color:#fff}
 
 /* ---------- schedule chart ---------- */
 .gantt{display:block;width:100%;height:auto;font-family:inherit}
+.gantt+.gantt{margin-top:22px}
 .gantt text{fill:var(--ink);font-size:11.5px}
 .gantt .gm{fill:var(--mute);font-size:11px;font-weight:600}
 .gantt .gt.b{font-weight:800}
@@ -241,9 +243,9 @@ svg text{font-family:Archivo,"Helvetica Neue",Arial,sans-serif}
   .ed,.num,.dt,.sl,.who{background:transparent!important}
   .bl li:has(.ed:empty){display:none}
   .dt.nil{visibility:hidden}
-  /* dates as text, see core.js */
-  .dt:has(+.dtp){display:none!important}
-  .dtp{display:inline-block;padding:3px 8px;font-variant-numeric:tabular-nums}
+  /* dates, names and choices as text, see core.js */
+  :is(.dt,.who,.sl):has(+.dtp){display:none!important}
+  .dtp{display:inline-block;padding:3px 8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .tb td>.dtp{display:block}
   .fld>.dtp{display:block;padding-left:0;min-height:calc(1.45em + 7.5px);border-bottom:1.5px solid var(--line)}
   .cvs .dtp{padding:0 0 0 4px}
@@ -264,6 +266,8 @@ svg text{font-family:Archivo,"Helvetica Neue",Arial,sans-serif}
   /* the column of the row buttons is gone, and a total belongs at the end, not at the foot of every page */
   .tb col.rcc{display:none}
   .tb tfoot{display:table-row-group}
+  /* a group keeps its first row, the total keeps the last one */
+  .tb tr.grp,.tb tbody:has(+tfoot)>tr:last-child{break-after:avoid}
   .cvs:has(.dt.nil){display:none}
   .map{page:land;margin-top:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}

@@ -11,6 +11,7 @@ PM.css("ap", `
 .ap-n{flex:1;font-size:17px;font-weight:800;font-stretch:108%;padding-left:0}
 .ap-m{display:flex;flex-wrap:wrap;gap:0 26px;font-size:13.5px;color:var(--mute);margin:0 0 12px;align-items:center}
 .ap-m .who{width:22ch;color:var(--ink)}
+.ap-m>.dtp{color:var(--ink);padding-left:0}
 .ap-d{display:inline-flex;align-items:center}
 .ap-d .dt{color:var(--mute);font-size:13.5px}
 .ap-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 34px}

@@ -28,16 +28,21 @@ Every tool edits the same project. It is kept in the browser's `localStorage` an
 
 - **Speichern** writes the whole project to one JSON file (`<name>.pmsuite.json`). In Chrome and Edge the file stays
   connected: later changes are written to it automatically.
-- **Exportieren** is on every plan: the sheet in view as JPG or PNG, all sheets of the plan as PDF (the handbook as
-  one PDF), its tables as CSV. JPG, PNG and PDF carry the whole project inside them.
-- **Öffnen**, or dropping a file on the page, loads a project from any of these: JSON, an exported JPG, PNG or PDF,
-  or a CSV table with columns such as Nr, Vorgang, Beginn, Ende.
+- **Exportieren** is on every plan: the sheet in view as JPG or PNG, the plan or the whole handbook as PDF or Word,
+  its tables as CSV. JPG, PNG, PDF and Word files carry the whole project inside them.
+- **Öffnen**, or dropping a file on the page, loads a project from any of these: JSON, an exported JPG, PNG, PDF or
+  Word file, or a CSV table with columns such as Nr, Vorgang, Beginn, Ende.
 - **Drucken** prints what is on the sheets, paginated by the browser.
 - The project menu (the project name in the top bar) holds several projects, an example, duplicate and delete.
 
 The format is plain JSON: `name`, `pl`, `ag`, `items` (the work breakdown with its dates) and one key per plan
 (`auftrag`, `ziele`, `stakeholder`, `risiken`, …). Data that belongs to a work package (specification,
 responsibilities, person days, costs, milestone baseline) is stored on the item in `items`.
+
+In a Word file everything stays editable: headings, lists and tables are Word's own, charts are Word charts with their
+numbers in a sheet behind them, and drawings such as the bar chart or the work breakdown structure are shapes. The font
+is Arial, because Archivo is not installed elsewhere. The project inside the file is the one that was exported; what is
+changed in Word stays in Word.
 
 A picture loses its project when it is recompressed, for example after pasting it into Word or sending it through a
 chat app. Keep the original export. Pictures of ordinary sheets are drawn by the browser from the page itself; this
@@ -64,6 +69,7 @@ Every single plan prints the same way: what is on the sheet is what gets printed
 | `index.html` | The page. Loads the core, the export and one script per tool |
 | `assets/core.js` | Storage, undo, files, routing, the sheet frame and the editing components |
 | `assets/export.js` | Export and import for every tool: pictures, PDF, CSV, and the project inside a file |
+| `assets/word.js`, `assets/office.js` | Word export: the document, and its charts and shapes |
 | `assets/app.css` | The one stylesheet |
 | `assets/fonts/`, `assets/vendor/` | Archivo and jsPDF, served from here |
 | `tools/<id>.js` | One tool per file |
@@ -84,6 +90,9 @@ themselves. Computed values go into `PM.live(() => …)`. Structural changes end
 Export needs nothing: whatever the tool puts on its sheet can be exported and printed. A tool that draws its own
 paper, like `tools/balkenplan.js`, sets `raw: true`, lays out the desk itself and hands its pages to the export
 with `xp: { pages, current, csv }`.
+
+In a Word file a drawing becomes shapes by itself. A drawing that shows numbers can name them and becomes a real chart:
+`svg.chart = () => ({ cats, series })`, see `tools/kosten.js` and the head of `assets/office.js`.
 
 ## Checks
 

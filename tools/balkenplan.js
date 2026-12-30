@@ -713,11 +713,11 @@ PM.register({
   title: () => L("Projektbalkenplan", "Bar chart"),
   fill: P => { const a = PM.aps(P); return a.length ? Math.min(1, a.filter(r => r.it.e > r.it.s || r.it.dep.length).length / a.length) : 0; },
   /* in the handbook the plan is one drawing among the others; on its own page it is the editor */
-  render(ctx, main) { if (ctx.handbook) return PM.gantt(PM.P, { level: "all", row: 21, labW: 300 }); build(main); },
+  render(ctx, main) { if (ctx.handbook) return PM.ganttPages(PM.P, { row: 21, labW: 300 }); build(main); },
   xp: {
     pages: () => {
       const P = PM.P, { W, H } = paperDims(P.view), n = pageCount(P);
-      return Array.from({ length: n }, (_, k) => ({ W, H, name: "Balkenplan " + P.view.paper + " " + P.view.orient + (n > 1 ? " S" + (k + 1) : ""), draw: dpi => pageCanvas(P, k, dpi) }));
+      return Array.from({ length: n }, (_, k) => ({ W, H, name: "Balkenplan " + P.view.paper + " " + P.view.orient + (n > 1 ? " S" + (k + 1) : ""), draw: dpi => pageCanvas(P, k, dpi), paint: (ctx, unit) => renderSheet(ctx, unit, P, { page: k }) }));
     },
     current: () => page,
     csv: () => PM.exp.structureCSV(PM.P)

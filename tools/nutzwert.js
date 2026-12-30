@@ -82,14 +82,16 @@ PM.register({
           O.map((o, i) => PM.live("td.r", () => best(i, f2(total(N, o))))), h("td.np")),
         h("tr", h("td", L("Rang", "Rank")), h("td"), h("td"), O.map((o, i) => PM.live("td.r", () => ranks(N)[i] || "–")), h("td.np"))));
 
+    const bars = PM.live("div.nutzwert-bars", () => O.flatMap((o, i) => { const t = total(N, o); return [
+      h("div", o.name || "–"),
+      h("div.nutzwert-t", h("i", { style: { width: Math.min(100, t * 10) + "%" } })),
+      h("div.nutzwert-n", best(i, f2(t)))]; }));
+    if (O.length) bars.chart = () => ({ cats: O.map(o => o.name || "–"), max: 10, format: "0.00", series: [{ name: L("Nutzwert", "Weighted total"), color: "#111111", type: "bar", labels: true, values: O.map(o => Math.round(total(N, o) * 100) / 100) }] });
     return [
       frage,
       h("div.tbw", { style: { marginTop: "20px" } }, table),
       h("div.np", h("button.add", { type: "button", onclick: addC }, "+ " + L("Kriterium", "Criterion")), h("button.add", { type: "button", onclick: addO }, "+ " + L("Option", "Option"))),
-      PM.live("div.nutzwert-bars", () => O.flatMap((o, i) => { const t = total(N, o); return [
-        h("div", o.name || "–"),
-        h("div.nutzwert-t", h("i", { style: { width: Math.min(100, t * 10) + "%" } })),
-        h("div.nutzwert-n", best(i, f2(t)))]; }))
+      bars
     ];
   }
 });

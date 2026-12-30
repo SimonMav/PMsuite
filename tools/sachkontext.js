@@ -16,7 +16,7 @@ PM.css("sachkontext", `
   .sachkontext-art{border:0;margin:6px 0 0 8px}
   .sachkontext-art button{display:none;border:0!important;min-height:0;min-width:0;padding:0;font-weight:800}
   .sachkontext-art button[aria-pressed=true]{display:block;background:transparent;color:var(--ink)}
-  .sachkontext-t td .sl{display:none}.sachkontext-pc{display:block}
+  .sachkontext-t td .sl,.sachkontext-t .sl+.dtp{display:none}.sachkontext-pc{display:block}
 }
 `);
 

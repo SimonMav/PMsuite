@@ -4,7 +4,7 @@ const { L, h, ui } = PM;
 
 PM.css("lessons", `
 .lessons-t{min-width:780px}
-.lessons-t td:first-child .who{font-weight:700}
+.lessons-t td:first-child :is(.who,.dtp){font-weight:700}
 @media print{.lessons-t{min-width:0}}
 `);
 

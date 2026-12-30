@@ -79,9 +79,10 @@ PM.register({
       const x = d => x0 + (x1 - x0) * (d - s0) / n, y = v => y1 - (y1 - y0) * v / top;
       const g = svg("svg.kosten-c", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": L("Kostensummenlinie", "Cumulative cost") });
       for (let v = st; v <= top; v += st) g.append(svg("line.gl", { x1: x0, x2: x1, y1: y(v), y2: y(v) }), svg("text.q", { x: x0 - 8, y: y(v) + 4, "text-anchor": "end" }, fmt.n(v)));
-      const q = D.parts(s0), tips = [];
+      const q = D.parts(s0), tips = [], per = [];
       for (let m = q.m; day(q.y, m) < s0 + n; m++) {
         const a = Math.max(day(q.y, m), s0), b = Math.min(day(q.y, m + 1), s0 + n), v = PM.sum(daily.slice(a - s0, b - s0)), w = x(b) - x(a);
+        per.push([D.months()[m % 12] + (m % 12 === 0 || a === s0 ? " " + (q.y + Math.floor(m / 12)) : ""), Math.round(v)]);
         if (v > 0) g.append(svg("rect.mb", { x: x(a) + 2, y: y(v), width: Math.max(1, w - 4), height: y1 - y(v) }, svg("title", D.months()[m % 12] + " " + (q.y + Math.floor(m / 12)) + ": " + fmt.eur(v))));
         if (v > 0 && w > 54) tips.push(svg("text.q.halo", { x: x(a) + w / 2, y: y(v) - 5, "text-anchor": "middle" }, fmt.n(v)));
         if (w > 34) g.append(svg("text.q", { x: x(a) + 4, y: H - 6 }, D.months()[m % 12] + (m % 12 === 0 || a === s0 ? " " + (q.y + Math.floor(m / 12)) : "")));
@@ -91,6 +92,11 @@ PM.register({
       let cum = 0, d = "M" + x0 + " " + y1;
       daily.forEach((v, i) => { cum += v; d += "L" + x(s0 + i + 1).toFixed(1) + " " + y(cum).toFixed(1); });
       g.append(svg("path.ln", { d }), tips, svg("circle.pt", { cx: x1, cy: y(total), r: 3.5 }), svg("text.b", { x: x1 + 9, y: y(total) + 4 }, fmt.eur(total)));
+      let up = 0; const acc = per.map(p => up += p[1]);
+      g.chart = () => ({ cats: per.map(p => p[0]), legend: "b", format: "#,##0", step: st, max: top, series: [
+        { name: L("Kosten je Monat", "Cost per month"), color: "#dcdad5", type: "column", values: per.map(p => p[1]) },
+        { name: L("Kostensumme", "Cumulative cost"), color: "#111111", type: "line", values: acc, sum: r => "SUM(B$2:B" + r + ")" },
+        budget > 0 ? { name: L("Projektauftrag", "Charter"), color: "#5d5b57", type: "line", dash: "dash", values: per.map(() => Math.round(budget)) } : null] });
       return g;
     };
 

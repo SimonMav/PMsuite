@@ -6,10 +6,10 @@ PM.css("organigramm", `
 .organigramm-w{overflow-x:auto;padding:10px 0 6px}
 .organigramm-c{--g:12px;--k:1.5px solid var(--ink)}
 .organigramm-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-.organigramm-pag{grid-column:2;display:flex;flex-direction:column;align-items:center}
-.organigramm-pag::after{content:"";flex:1 0 24px;border-left:var(--k)}
-.organigramm-side{grid-column:3;display:flex;align-items:flex-start;padding-bottom:26px}
-.organigramm-side::before{content:"";flex:0 0 30px;border-top:var(--k);margin-top:22px}
+.organigramm-pag{grid-column:2;display:flex;flex-direction:column;align-items:center;position:relative;padding-bottom:24px}
+.organigramm-pag::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:var(--k)}
+.organigramm-side{grid-column:3;display:flex;align-items:flex-start;position:relative;padding:0 0 26px 30px}
+.organigramm-side::before{content:"";position:absolute;left:0;top:22px;width:30px;border-top:var(--k)}
 .organigramm-grp{position:relative;border:1px dashed var(--ink)}
 .organigramm-grp>b{position:absolute;top:-9px;left:10px;background:var(--bg);padding:0 6px;font-size:11.5px;font-weight:600;color:var(--mute);white-space:nowrap}
 .organigramm-pla{flex:1;display:flex;flex-wrap:wrap;gap:8px;padding:16px 12px 12px}

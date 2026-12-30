@@ -87,6 +87,11 @@ function chart(M, ms) {
     if (Math.abs(l.y - l.py) > 2) g.append(svg("line.mta-ld", { x1: l.px, y1: l.py, x2: l.x - 2, y2: l.y }));
     g.append(svg("text.mta-l", { x: l.x, y: l.y + 4 }, l.text));
   });
+  /* dates count from 1900 in a sheet */
+  const xl = d => Math.round(d) + 25569, ax = { min: xl(lo), max: xl(hi), step: 30.4375 * step, format: "mmm yy", date: true };
+  g.chart = () => ({ xy: true, x: { ...ax, title: L("Stichtag", "Reporting date") }, y: { ...ax, title: L("Meilensteintermin", "Milestone date") }, series: [
+    ...ms.map(m => { const pts = S.filter(s => D.isISO(s.t[m.id])).map(s => [xl(D.toD(s.datum)), xl(D.toD(s.t[m.id])), "", fmt.d(s.datum)]); if (pts.length) pts[pts.length - 1][2] = PM.clip(m.name, 32); return pts.length ? { name: m.name, color: m.color, line: 1.5, marker: 5, points: pts } : null; }),
+    { name: L("erreicht", "reached"), color: "#5d5b57", line: 0.75, dash: "dash", points: [lo, (lo + hi) / 2, hi].map(d => [xl(d), xl(d)]) }] });
   return g;
 }
 

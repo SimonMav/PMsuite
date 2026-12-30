@@ -7,7 +7,7 @@ const list = P => Array.isArray(P.todos) ? P.todos : [];
 PM.css("todos", `
 .todos-open tr.todos-done{display:none}
 .todos-done .ed{text-decoration:line-through}
-.todos-done .ed,.todos-done .who,.todos-done .dt,.todos-done .sl{color:var(--mute)}
+.todos-done :is(.ed,.who,.dt,.sl,.dtp){color:var(--mute)}
 .todos-late .dt{color:var(--red);font-weight:600}
 `);
 

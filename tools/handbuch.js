@@ -2,13 +2,13 @@
 (() => {
 const { L, h, ui, fmt } = PM;
 
-PM.register({
+const book = {
   id: "handbuch", raw: true, title: () => L("Projekthandbuch", "Project handbook"),
   render(ctx, main) {
     const P = PM.P, hb = PM.def(P, "handbuch", {}), log = PM.def(hb, "log", []), kontakte = PM.def(hb, "kontakte", []);
     const plans = PM.tools().filter(t => t.def.phb).sort((a, b) => Number(a.def.phb.split(".")[1]) - Number(b.def.phb.split(".")[1]));
 
-    main.append(h("div.bar.np", ui.btn(L("Als PDF drucken", "Print as PDF"), PM.print, { pri: true }), h("span.note", L("Im Druckdialog „Als PDF sichern“ wählen.", "Choose “Save as PDF” in the print dialog."))));
+    main.append(h("div.bar.np", ui.btn(L("Als PDF drucken", "Print as PDF"), PM.print, { pri: true }), ui.btn(L("Als Word speichern", "Save as Word"), () => PM.exp.run("docx", true)), h("span.note", L("Im Druckdialog „Als PDF sichern“ wählen.", "Choose “Save as PDF” in the print dialog."))));
 
     main.append(h("section.sheet.hbc",
       h("div.cvk", h("span", L("Projekthandbuch", "Project handbook"))),
@@ -35,5 +35,8 @@ PM.register({
 
     plans.forEach(t => PM.mount(t.def, main, { handbook: true, no: t.def.phb, id: "hb-" + t.id }));
   }
-});
+};
+PM.register(book);
+/* The sheets of the handbook without opening it, for the export from any plan. */
+PM.handbook = () => { const m = h("main.desk"); book.render({}, m); return [...m.children].filter(x => x.matches(".sheet")); };
 })();

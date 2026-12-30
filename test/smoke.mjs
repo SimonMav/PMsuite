@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { serve } from "./serve.mjs";
 
 const CHROME = [process.env.CHROME_BIN, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => p && existsSync(p));
@@ -38,6 +39,10 @@ const nav = async hash => { await ev("location.hash = " + JSON.stringify(hash));
 const files = () => readdirSync(downloads).filter(f => !f.endsWith(".crdownload"));
 const exported = async (fmt, ms = 20000) => { const before = new Set(files()); await ev("PM.exp.run(" + JSON.stringify(fmt) + ")"); for (let t = 0; t < ms; t += 150) { const f = files().find(x => !before.has(x)); if (f) { await sleep(250); return f; } await sleep(150); } return null; };
 const reopen = async file => ev("(async () => { const b = Uint8Array.from(atob(" + JSON.stringify(readFileSync(join(downloads, file)).toString("base64")) + "), c => c.charCodeAt(0)); const p = await PM.exp.read(new File([b], " + JSON.stringify(file) + ")); return p ? { name: p.name, items: (p.items || []).length, keys: Object.keys(p).length } : null; })()");
+/* the parts of a Word file: { name: bytes } */
+const unzipped = file => { const b = readFileSync(join(downloads, file)), out = {}; let o = b.readUInt32LE(b.length - 6); for (let n = b.readUInt16LE(b.length - 12); n > 0; n--) { const how = b.readUInt16LE(o + 10), size = b.readUInt32LE(o + 20), nl = b.readUInt16LE(o + 28), at = b.readUInt32LE(o + 42), d = b.subarray(at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28)).subarray(0, size); out[b.toString("utf8", o + 46, o + 46 + nl)] = how ? inflateRawSync(d) : d; o += 46 + nl + b.readUInt16LE(o + 30) + b.readUInt16LE(o + 32); } return out; };
+/* every XML part parses, and every part that is referred to is there */
+const sound = async parts => { const bad = []; for (const [n, d] of Object.entries(parts)) { if (!/\.(xml|rels)$/.test(n)) continue; if (await ev("new DOMParser().parseFromString(" + JSON.stringify(d.toString("utf8")) + ", 'application/xml').querySelector('parsererror') !== null")) bad.push(n); if (/\.rels$/.test(n)) { const base = n.replace(/_rels\/[^/]+$/, ""); for (const [, t] of d.toString("utf8").matchAll(/Target="([^"]+)"/g)) { const p = new URL(t, "http://x/" + base).pathname.slice(1); if (!parts[p]) bad.push(n + " -> " + t); } } } return bad; };
 const shot = async name => { if (!process.env.OUT) return; const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(downloads, name), Buffer.from(r.result.data, "base64")); };
 
 try {
@@ -81,7 +86,7 @@ try {
   check("prints as one landscape A4 page", pageN === 1 && box && Math.abs(box[1] - 841.9) < 2 && Math.abs(box[2] - 595.3) < 2, pageN + " page(s), " + (box ? box[1] + " x " + box[2] + " pt" : "no size"));
 
   console.log("exports from the bar chart, and back in");
-  for (const fmt of ["png", "jpg", "pdf", "json", "csv"]) {
+  for (const fmt of ["png", "jpg", "pdf", "docx", "json", "csv"]) {
     const f = await exported(fmt); check("export " + fmt, !!f, f || "no file");
     if (f) { const p = await reopen(f); check("  opens again", !!p && p.items === items, p ? p.items + " rows" + (fmt === "csv" ? "" : ", " + p.keys + " keys") : "nothing read"); }
   }
@@ -89,7 +94,7 @@ try {
   console.log("exports from an ordinary sheet");
   await nav("#/stakeholder"); await sleep(300);
   await shot("screen-stakeholder.png");
-  for (const fmt of ["png", "pdf", "csv"]) {
+  for (const fmt of ["png", "pdf", "docx", "csv"]) {
     const f = await exported(fmt, 40000); check("export " + fmt, !!f, f || "no file");
     if (f && fmt !== "csv") { const p = await reopen(f); check("  opens again", !!p && p.items === items); }
   }
@@ -100,6 +105,24 @@ try {
   await nav("#/handbuch"); await sleep(500);
   const hb = await exported("pdf", 120000); check("export pdf", !!hb, hb || "no file");
   if (hb) { const s = readFileSync(join(downloads, hb)).toString("latin1"), n = (s.match(/\/Type\s*\/Page[^s]/g) || []).length; check("  has a page for every plan", n >= 17, n + " pages"); const p = await reopen(hb); check("  opens again", !!p && p.items === items); }
+
+  console.log("handbook as one Word file, from another plan");
+  await nav("#/home"); await ev("PM.exp.run('docx', true)");
+  let wd = null; for (let t = 0; t < 60 && !wd; t++) { wd = files().find(f => /handbuch\.docx$/i.test(f)); await sleep(100); }
+  check("export docx", !!wd, wd || "no file");
+  if (wd) {
+    const parts = unzipped(wd), doc = parts["word/document.xml"].toString("utf8"), bad = await sound(parts), n = rx => (doc.match(rx) || []).length;
+    check("  every part is sound", bad.length === 0, bad.join(", ") || Object.keys(parts).length + " parts");
+    check("  has a heading for every plan", n(/w:pStyle w:val="Heading1"/g) === 17, n(/w:pStyle w:val="Heading1"/g) + " headings");
+    check("  charts are charts with their numbers", n(/<c:chart /g) === 3 && Object.keys(parts).filter(p => /embeddings\/.*xlsx$/.test(p)).length === 3, n(/<c:chart /g) + " charts");
+    check("  drawings are shapes", n(/<wpg:wgp>/g) >= 6, n(/<wpg:wgp>/g) + " drawings, " + n(/<wps:wsp>/g) + " shapes");
+    const p = await reopen(wd); check("  opens again", !!p && p.items === items);
+  }
+
+  console.log("a long bar chart in the handbook");
+  const long = await ev("(() => { const P = PM.clone(PM.P), one = P.items; P.items = [0, 1, 2].flatMap(k => one.map(x => ({ ...x, id: x.id + k, dep: [] }))); const all = PM.ganttPages(P, { row: 21, labW: 300 }), short = PM.ganttPages(PM.P, { row: 21, labW: 300 }); return { rows: P.items.length, parts: all.length, high: Math.max(...all.concat(short).map(g => g.viewBox.baseVal.height)), names: all.reduce((a, g) => a + g.querySelectorAll('.gt').length, 0), short: short.length }; })()");
+  check("is split into drawings that fit on a page", long.parts > 1 && long.high <= 590 && long.short === 1, JSON.stringify(long));
+  check("and keeps every row", long.names === long.rows);
 
   console.log("policy and console");
   const csp = await ev("window.__csp");

@@ -32,6 +32,7 @@ PM.css("board", `
 .board-cb{display:flex;align-items:center;font-size:12.5px;color:var(--mute)}
 .board-cb .who{flex:1;min-height:27px;padding:2px 8px;font-size:12.5px;color:var(--mute)}
 .board-cb .who:focus{color:var(--ink)}
+.board-cb .dtp{flex:1;padding:2px 8px;font-size:12.5px;color:var(--mute)}
 .board-cb .num{min-height:27px;padding:2px 3px 2px 0;font-size:12.5px;font-weight:700;color:var(--ink)}
 .board-cb .unit{font-size:11px;padding-right:8px}
 .board-psp{position:relative;flex:none;padding:2px 0 2px 8px;font-weight:600;font-stretch:88%;font-variant-numeric:tabular-nums;cursor:pointer}
