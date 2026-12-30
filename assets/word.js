@@ -87,7 +87,7 @@ function reader(sh, art) {
         if (!/pre/.test(cs.whiteSpace)) t = t.replace(/[ \t\r\n]+/g, " ");
         if (!out.length || /\s$/.test(out[out.length - 1].t)) t = t.replace(/^ +/, "");
         if (cs.textTransform === "uppercase") t = t.toUpperCase();
-        if (!/^(Heading|Title|Figure)/.test(st)) t = hyphened(t, Math.round(parseFloat(cs.fontSize) * 0.75 * K * 2) / 1.5, Number(cs.fontWeight) >= 600, width - 3);
+        if (!/^(Heading|Title|Figure)/.test(st)) t = hyphened(t, Math.round(parseFloat(cs.fontSize) * 0.75 * K * 2) / 1.5, Number(cs.fontWeight) >= 600, width - 1);
         if (t) add(run(box && box.pad ? "\u00a0" + t + "\u00a0" : t, rpr(cs, st, box || {})), t); return;
       }
       if (n.nodeType !== 1 || !shown(n)) return;
@@ -203,7 +203,7 @@ function reader(sh, art) {
         const q = rect(d), a = at(q.left), b = Math.max(a + 1, at(q.right)), cs = css(d), st = d.matches("th") ? "CellHead" : "Cell", vertical = [...d.querySelectorAll("*")].some(e => /vertical/.test(css(e).writingMode));
         if (a > g) xml += cellXml(wide(g, a), para(st, ""), { span: a - g });
         if (vertical) up = Math.max(up, q.height);
-        const inner = vertical ? para(st, runs([d], st, q.height).map(r => r.x).join("")) : join(inside(d, { st, w: (q.width - 12) * k, cell: q.left })) || para(st, "");
+        const inner = vertical ? para(st, runs([d], st, q.height).map(r => r.x).join("")) : join(inside(d, { st, w: (q.width - 9.4) * k, cell: q.left })) || para(st, "");
         const fill = hex(cs.backgroundColor) || hex(rs.backgroundColor);
         xml += cellXml(wide(a, b), inner, { span: b - a, borders: edge("top", parseFloat(cs.borderTopWidth), cs.borderTopColor) + edge("left", parseFloat(cs.borderLeftWidth), cs.borderLeftColor) + edge("bottom", parseFloat(cs.borderBottomWidth), cs.borderBottomColor), fill: fill === "FFFFFF" ? null : fill, up: vertical, v: vertical ? "center" : head ? "bottom" : null });
         g = b;
