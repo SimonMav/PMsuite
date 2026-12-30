@@ -123,9 +123,16 @@ function reader(sh, art) {
     while (out.length && /^\s+$/.test(out[out.length - 1].t)) out.pop();
     return out;
   };
-  /* where the first thing in a node starts */
-  const startOf = n => { const m = n.nodeType === 1 ? [n, ...n.querySelectorAll("*")].find(e => shown(e) && mark(e)) : null, t = textStart(n); return m ? Math.min(rect(m).left, t ?? 1e9) : t; };
-  const textStart = n => { if (n.nodeType === 1 && (n.matches("input,select," + PIC) || !n.childNodes.length)) return rect(n).left; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t = n.nodeType === 3 ? n : w.nextNode(); while (t && !t.nodeValue.trim()) t = w.nextNode(); if (!t) return null; const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().left; };
+  /* where the first thing that can be seen starts. What is hidden has no place: it would count as far off the page */
+  const startOf = nodes => {
+    for (const n of nodes) {
+      if (n.nodeType === 1 && !shown(n)) continue;
+      const m = n.nodeType === 1 ? [n, ...n.querySelectorAll("*")].find(e => shown(e) && rect(e).width > 0 && (mark(e) || e.matches("input,select") || isPic(e))) : null, t = textStart(n), x = Math.min(m ? rect(m).left : 1e9, t ?? 1e9);
+      if (x < 1e9) return x;
+    }
+    return null;
+  };
+  const textStart = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), r = document.createRange(); for (let t = n.nodeType === 3 ? n : w.nextNode(); t; t = w.nextNode()) { if (!t.nodeValue.trim()) continue; r.selectNodeContents(t); const q = r.getBoundingClientRect(); if (q.width > 0) return q.left; } return null; };
   const alignOf = nodes => { for (const n of nodes) { let e = n.nodeType === 3 ? n.parentElement : n; while (e.nodeType === 1 && kids(e).length === 1 && ![...e.childNodes].some(wordy)) e = kids(e)[0]; if (e.closest(".seg")) return ""; const a = css(e).textAlign; if (/right|end/.test(a)) return "right"; if (/center/.test(a) || (e.parentElement && /grid/.test(css(e.parentElement).display) && css(e.parentElement).justifyItems === "center")) return "center"; } return ""; };
   /* lines above and below that belong to the paragraph itself */
   const rules = el => {
@@ -138,7 +145,7 @@ function reader(sh, art) {
   const paragraph = (nodes, el, c) => {
     const st = styleOf(el, c.st), rs = runs(nodes, st, c.w), bd = st === "Heading2" ? "" : rules(el), empty = !rs.length;
     if (empty && !bd) return null;
-    const al = alignOf(nodes), x0 = c.cell && !al && !empty ? startOf(nodes[0]) : null, ind = x0 == null ? 0 : x0 - c.cell - 9;
+    const al = alignOf(nodes), x0 = c.cell && !al && !empty ? startOf(nodes) : null, in0 = x0 == null ? 0 : x0 - c.cell - 9, ind = in0 < c.w * 0.6 ? in0 : 0;
     /* a large figure has to fit its column */
     const long = st === "Figure" ? rs.reduce((a, r) => a + r.t.length, 0) * 0.78 : 0, fig = long && c.w / long < STYLES.Figure[1] ? Math.max(12, Math.floor(c.w / long)) * 2 : 0;
     return para(st, fig ? rs.map(r => r.x.replace(/<w:r>(<w:rPr>)?/, (m, a) => a ? "<w:r><w:rPr>" : "<w:r><w:rPr></w:rPr>").replace("</w:rPr>", '<w:sz w:val="' + fig + '"/><w:szCs w:val="' + fig + '"/></w:rPr>')).join("") : rs.map(r => r.x).join(""), bd + (el.matches(".sigl") ? '<w:spacing w:after="0"/>' : "") + (ind > 5 ? '<w:ind w:left="' + tw(ind) + '"/>' : "") + (al ? '<w:jc w:val="' + al + '"/>' : ""));
@@ -282,7 +289,7 @@ const rels = list => HEAD + '<Relationships xmlns="' + PREL + '">' + list.map(([
 async function build(blocks, id, o) {
   const art = { pics: [], charts: [], id: { n: 1 } }, pics = art.pics, bodies = [], media = [], feet = {}, s = 160 / 96;
   for (const b of blocks) {
-    const sh = await laid(b, id, o.hoch), from = pics.length;
+    const sh = await laid(b, id, o.hoch, true), from = pics.length;
     try { bodies.push({ sh, xml: reader(sh, art)() }); } finally { sh.done(); }
     for (let i = from; i < pics.length; i++) {
       const p = pics[i];

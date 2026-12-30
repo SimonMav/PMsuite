@@ -212,7 +212,7 @@ function pageCSS() {
 const X_VARS = "--bg:#fff;--ink:#111;--mute:#5d5b57;--line:#dcdad5;--soft:#f4f3ef;--desk:#e2e1dd;--sel:#fff1a8;--red:#e4002b;--green:#16864f;--amber:#e3a008";
 const cssFor = (css, w, pageH) => css.face + "\n" + css.rules.replace(/(\d*\.?\d+)v([wh])\b/g, (m, n, d) => (Number(n) * (d === "w" ? w : pageH) / 100).toFixed(2) + "px") +
   "\n.xbody{" + X_VARS + ";color-scheme:light;display:flow-root;width:" + w + "px;margin:0;background:#fff;color:#111;font:10.5pt/1.45 Archivo,'Helvetica Neue',Arial,sans-serif;text-align:left}" +
-  "\n.xbody .desk{padding:0;min-height:0;background:#fff}\n.xbody *{animation:none!important;transition:none!important}\n.xbody .map{margin:0;max-width:none}";
+  "\n.xbody.whole *{hyphens:manual!important;-webkit-hyphens:manual!important}\n.xbody .desk{padding:0;min-height:0;background:#fff}\n.xbody *{animation:none!important;transition:none!important}\n.xbody .map{margin:0;max-width:none}";
 /* A copy of a sheet that shows what its fields hold, without the controls around them. */
 function copyOf(block) {
   const c = block.cloneNode(true), src = [block, ...block.querySelectorAll("*")], dst = [c, ...c.querySelectorAll("*")];
@@ -259,9 +259,26 @@ function cuts(box, total, pageH) {
   return out;
 }
 const xmlSafe = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
+const svgImage = async text => {
+  const img = new Image(); img.decoding = "sync";
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("svg")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text); });
+  if (img.decode) await img.decode().catch(() => {});
+  return img;
+};
+/* Safari forgets the scale of an svg for every element in it that has a position (a list mark, a box chart): it is drawn
+   small and in the wrong place. A black square with a position shows whether this browser does that. */
+let slipP = null;
+const slips = () => slipP || (slipP = (async () => {
+  try {
+    const cv = h("canvas", { width: 16, height: 16 }), g = cv.getContext("2d", { willReadFrequently: true });
+    g.drawImage(await svgImage('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 4 4"><foreignObject x="0" y="0" width="4" height="4"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:4px;height:4px;background:#000"></div></foreignObject></svg>'), 0, 0, 16, 16);
+    return g.getImageData(13, 13, 1, 1).data[3] < 128;
+  } catch (e) { return false; }
+})());
 /* One sheet of the page laid out on paper, out of sight. body can be measured until done() is called;
-   part() draws any piece of it (in px) onto a canvas context, also later. hoch: a landscape sheet is set in portrait */
-async function laid(block, id, hoch) {
+   part() draws any piece of it (in px) onto a canvas context, also later. hoch: a landscape sheet is set in portrait.
+   whole: no hyphens, for Word, which does not set them itself */
+async function laid(block, id, hoch, whole) {
   const wide = block.matches(".land,.wide,.map"), turned = wide && hoch && !block.dataset.own, land = wide && !turned, pp = PAPER(land), w = Math.round((pp.W - 2 * pp.mx) * MM), pageH = (pp.H - pp.mt - pp.mb) * MM;
   const css = cssFor(await pageCSS(), w, pageH);
   const host = h("div"); host.style.cssText = "position:fixed;left:-30000px;top:0;width:" + w + "px;visibility:hidden;pointer-events:none;contain:layout";
@@ -271,7 +288,7 @@ async function laid(block, id, hoch) {
     copy.querySelectorAll("svg").forEach(g => { if (g.narrow) g.replaceWith(g.narrow()); });
     const t = PM.tool(block.id.startsWith("hb-") ? block.id.slice(3) : id); if (t && t.def.hoch) t.def.hoch(copy);
   }
-  const root = host.attachShadow({ mode: "open" }), body = h("div.xbody", { lang: PM.lang }, h("main.desk.t-" + id, copy));   /* words are hyphenated by language */
+  const root = host.attachShadow({ mode: "open" }), body = h("div.xbody" + (whole ? ".whole" : ""), { lang: PM.lang }, h("main.desk.t-" + id, copy));   /* words are hyphenated by language */
   root.append(h("style", css), body); document.body.append(host);
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   body.querySelectorAll(".bt").forEach(el => PM.fitTree(el, pageH - (el.getBoundingClientRect().top - body.getBoundingClientRect().top) - 2,
@@ -283,11 +300,12 @@ async function laid(block, id, hoch) {
   return { block, body, land, pp, w, pageH, total, title, done: () => host.remove(),
     async part(g, x, y, pw, ph, dx, dy, s) {
       const W = Math.max(1, Math.round(pw * s)), H = Math.max(1, Math.round(ph * s));
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="' + [x, y, pw, ph].join(" ") + '">' + style + '<foreignObject x="0" y="0" width="' + w + '" height="' + total + '">' + xhtml + "</foreignObject></svg>";
-      const img = new Image(); img.decoding = "sync";
-      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("svg")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
-      if (img.decode) await img.decode().catch(() => {});
-      g.drawImage(img, dx, dy, W, H);
+      const open = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"', wide = '<foreignObject x="0" y="0" width="';
+      /* where the scale is forgotten, it goes into the layout: larger text on a larger sheet, moved up to the part that is wanted */
+      const svg = await slips()
+        ? open + ">" + style + wide + W + '" height="' + H + '"><div xmlns="http://www.w3.org/1999/xhtml" style="zoom:' + s + ";width:" + w + "px;margin:" + -y + "px 0 0 " + -x + 'px">' + xhtml + "</div></foreignObject></svg>"
+        : open + ' viewBox="' + [x, y, pw, ph].join(" ") + '">' + style + wide + w + '" height="' + total + '">' + xhtml + "</foreignObject></svg>";
+      g.drawImage(await svgImage(svg), dx, dy, W, H);
     } };
 }
 /* The pages of a sheet: [{ W, H, name, draw(dpi) }]. paged: false gives one page as long as the sheet. */
@@ -400,5 +418,5 @@ function menu(anchor) {
   ], { cls: "xpop", right: true });
 }
 
-PM.exp = { menu, run, read, structureCSV, pack, kit: { laid, pack, unpack, zip, unzip, CRC, b64, unb64, xmlSafe, clean, toBlob, MM }, pages: async () => { const xp = xpOf(); if (xp && xp.pages) return xp.pages(); const out = []; for (const b of sheetBlocks()) out.push(...await drawn(b, PM.route(), true)); return out; } };
+PM.exp = { menu, run, read, structureCSV, pack, slip: v => { slipP = Promise.resolve(v); }, kit: { laid, pack, unpack, zip, unzip, CRC, b64, unb64, xmlSafe, clean, toBlob, MM }, pages: async () => { const xp = xpOf(); if (xp && xp.pages) return xp.pages(); const out = []; for (const b of sheetBlocks()) out.push(...await drawn(b, PM.route(), true)); return out; } };
 })();

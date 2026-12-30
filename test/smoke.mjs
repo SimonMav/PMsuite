@@ -101,6 +101,9 @@ try {
   const ink = await ev("(async () => { const pages = await PM.exp.pages(), c = await pages[0].draw(72), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 0; i < d.length; i += 4 * 53) if (d[i] < 160) ink++; return { pages: pages.length, w: c.width, h: c.height, ink }; })()");
   check("the picture of a sheet has content", ink.ink > 80, JSON.stringify(ink));
 
+  const alike = await ev("(async () => { const one = async v => { PM.exp.slip(v); const c = await (await PM.exp.pages())[0].draw(96), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, rows = []; for (let y = 0; y < c.height; y += 8) { let n = 0; for (let k = 0; k < 8 && y + k < c.height; k++) for (let x = 0; x < c.width; x++) if (d[((y + k) * c.width + x) * 4] < 160) n++; rows.push(n); } return rows; }; const a = await one(false), b = await one(true); PM.exp.slip(false); const all = a.reduce((p, q) => p + q, 0); return { ink: all, off: Math.round(a.reduce((p, q, i) => p + Math.abs(q - b[i]), 0) / all * 100) }; })()");
+  check("the way round Safari's fault draws the same sheet", alike.ink > 500 && alike.off < 15, JSON.stringify(alike));
+
   console.log("handbook as one PDF");
   await nav("#/handbuch"); await sleep(500);
   const hb = await exported("pdf", 120000); check("export pdf", !!hb, hb || "no file");
@@ -116,6 +119,9 @@ try {
     check("  has a heading for every plan", n(/w:pStyle w:val="Heading1"/g) === 17, n(/w:pStyle w:val="Heading1"/g) + " headings");
     check("  charts are charts with their numbers", n(/<c:chart /g) === 3 && Object.keys(parts).filter(p => /embeddings\/.*xlsx$/.test(p)).length === 3, n(/<c:chart /g) + " charts");
     check("  drawings are shapes", n(/<wpg:wgp>/g) >= 6, n(/<wpg:wgp>/g) + " drawings, " + n(/<wps:wsp>/g) + " shapes");
+    const far = Math.max(0, ...[...doc.matchAll(/<w:ind w:left="(\d+)"/g)].map(m => Number(m[1])));
+    check("  no text is pushed out of its cell", far < 3000, "largest indent " + far);
+    check("  texts in drawings keep their side", !/wrap="none"/.test(doc));
     check("  is in portrait throughout", n(/<w:pgSz /g) === 18 && n(/w:orient="landscape"/g) === 0, n(/<w:pgSz /g) + " sections");
     const p = await reopen(wd); check("  opens again", !!p && p.items === items);
   }

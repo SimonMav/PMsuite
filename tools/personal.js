@@ -82,7 +82,7 @@ PM.register({
       });
       g.append(svg("line.ax", { x1: x0, x2: x1, y1, y2: y1 }));
       const r2 = v => Math.round(v * 100) / 100, high = Math.max(...tot), end = String.fromCharCode(65 + RES.length);
-      g.chart = () => ({ cats: mo.map((q, k) => D.months()[q.m] + (q.m === 0 || k === 0 ? " " + q.y : "")), stacked: true, legend: "r", format: "0.##", step: st, max: high * 1.08 > top ? top + st : top, series: [
+      g.chart = () => ({ cats: mo.map((q, k) => D.months()[q.m] + (q.m === 0 || k === 0 ? " " + q.y : "")), stacked: true, legend: "r", format: "General", step: st, max: high * 1.08 > top ? top + st : top, series: [
         ...RES.map((x, i) => ({ name: x.name || "–", color: col(i), type: "column", values: mo.map(q => r2(q.v[i])) })), { name: L("Summe", "Total"), type: "total", format: "0.0", values: mo.map(q => r2(PM.sum(q.v, r2))), sum: r => "SUM(B" + r + ":" + end + r + ")" }] });
       /* direct labels beside the last month, in stacking order */
       let acc = 0; const last = mo[mo.length - 1].v;

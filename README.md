@@ -46,7 +46,7 @@ changed in Word stays in Word.
 
 A picture loses its project when it is recompressed, for example after pasting it into Word or sending it through a
 chat app. Keep the original export. Pictures of ordinary sheets are drawn by the browser from the page itself; this
-is tested in Chrome, and where a browser cannot do it, **Drucken** still works.
+is tested in Chrome and in WebKit, the engine of Safari, and where a browser cannot do it, **Drucken** still works.
 
 ## Tools
 

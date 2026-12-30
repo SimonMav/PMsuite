@@ -96,7 +96,7 @@ function shapesOf(root) {
       const m = e.getScreenCTM(), P = (x, y) => [m.a * x + m.c * y + m.e - o.left, m.b * x + m.d * y + m.f - o.top], v = a => e[a].baseVal.value, alpha = px(cs.opacity || 1);
       const st = { fill: cs.fill === "none" ? null : hex(cs.fill), line: cs.stroke === "none" ? null : hex(cs.stroke), w: px(cs.strokeWidth) * m.a, dash: dashOf(cs.strokeDasharray), alpha };
       if (e.matches("text")) {
-        const [x, y] = P(e.x.baseVal.length ? e.x.baseVal[0].value : 0, e.y.baseVal.length ? e.y.baseVal[0].value : 0);
+        const n0 = a => e[a].baseVal.length ? e[a].baseVal[0].value : 0, [x, y] = P(n0("x") + n0("dx"), n0("y") + n0("dy"));
         const runs = [...e.childNodes].filter(n => n.textContent).map(n => { const s = n.nodeType === 1 ? css(n) : cs; return { t: n.textContent, size: px(s.fontSize) * m.a, b: Number(s.fontWeight) >= 600, color: hex(s.fill) || INK }; });
         if (runs.length) out.push({ text: runs, x, y, al: cs.textAnchor, len: e.getComputedTextLength() * m.a }); return;
       }
@@ -153,9 +153,10 @@ function shapesOf(root) {
 /* top and bottom of a list of shapes, and one shape moved down */
 const span = list => { const y = list.flatMap(s => s.text ? [s.y - s.text[0].size, s.y] : s.box ? [s.box[1], s.box[1] + s.box[3]] : s.cmds.flatMap(c => c.slice(1).filter((_, i) => i % 2))); return [Math.min(...y), Math.max(...y)]; };
 const shift = (s, d) => { if (s.text) s.y += d; else if (s.box) s.box[1] += d; else s.cmds = s.cmds.map(c => c.map((v, i) => i && i % 2 === 0 ? v + d : v)); };
-/* how much smaller a text has to be for its longest word to fit in */
+/* how wide a text runs in Word's font, and how much smaller it has to be for its longest word to fit in */
 let ruler = null;
-const squeeze = (runs, room) => { ruler = ruler || document.createElement("canvas").getContext("2d"); const wide = Math.max(1, ...runs.flatMap(r => { ruler.font = (r.b ? "bold " : "") + r.size * K + "px Arial, Helvetica, sans-serif"; return r.t.split(/[\s\u00ad-]+/).map(w => ruler.measureText(w).width); })); return wide > room ? Math.max(0.8, room / wide) : 1; };
+const inArial = (t, r) => { ruler = ruler || document.createElement("canvas").getContext("2d"); ruler.font = (r.b ? "bold " : "") + r.size * K + "px Arial, Helvetica, sans-serif"; return ruler.measureText(t).width; };
+const squeeze = (runs, room) => { const wide = Math.max(1, ...runs.flatMap(r => r.t.split(/[\s\u00ad-]+/).map(w => inArial(w, r)))); return wide > room ? Math.max(0.8, room / wide) : 1; };
 /* Lines of one kind that follow each other become one shape: a grid is then one thing to click, not fifty. */
 function joined(list) {
   const out = []; let open = [];
@@ -176,13 +177,14 @@ function group(list, w, h, k, id, descr) {
   const text = (paras, pad, anchor, wrap) => "<wps:txbx><w:txbxContent>" + paras.map(para).join("") + '</w:txbxContent></wps:txbx><wps:bodyPr rot="0" vert="horz" wrap="' + wrap + '" lIns="' + e(pad[3]) + '" tIns="' + e(pad[0]) + '" rIns="' + e(pad[1]) + '" bIns="' + e(pad[2]) + '" anchor="' + anchor + '"><a:noAutofit/></wps:bodyPr>';
   const one = s => {
     if (s.text) {
-      const size = Math.max(...s.text.map(r => r.size)), ww = s.len * 1.12 + 6, x = s.al === "middle" ? s.x - ww / 2 : s.al === "end" ? s.x - ww : s.x;
-      return wsp(frame(x, s.y - size * 0.905 * K, ww, size * 1.4) + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', {}, text([{ runs: s.text, al: s.al === "middle" ? "center" : s.al === "end" ? "right" : "left" }], [0, 0, 0, 0], "t", "none"), true);
+      const size = Math.max(...s.text.map(r => r.size)), ww = s.text.reduce((a, r) => a + inArial(r.t, r), 0) * 1.05 + 4, x = s.al === "middle" ? s.x - ww / 2 : s.al === "end" ? s.x - ww : s.x;
+      return wsp(frame(x, s.y - size * 0.905 * K, ww, size * 1.4) + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', {}, text([{ runs: s.text, al: s.al === "middle" ? "center" : s.al === "end" ? "right" : "left" }], [0, 0, 0, 0], "t", "square"), true);   /* in a box that does not wrap, Word sets every text to the left */
     }
     if (s.box) {
       const [x, y, ww, hh] = s.box, only = s.paras && !s.line && !s.fill;
       if (s.top) s.paras.forEach(p => { const f = squeeze(p.runs, ww - s.pad[1] - s.pad[3]); if (f < 1) p.runs.forEach(r => { r.size *= f; }); });
-      return wsp(frame(only ? x - 1 : x, y, only ? ww * 1.06 + 4 : ww, hh) + '<a:prstGeom prst="' + s.kind + '"><a:avLst/></a:prstGeom>', s, s.paras && s.paras.some(p => p.runs.length) ? text(s.paras.filter(p => p.runs.length), s.pad.map(v => Math.max(0, v - 1)), s.top ? "t" : "ctr", "square") : null, only);
+      const more = only ? ww * 0.06 + 4 : 0, side = only ? s.paras[0].al : "";
+      return wsp(frame(x - (side === "right" ? more : side === "center" ? more / 2 : 0), y, ww + more, hh) + '<a:prstGeom prst="' + s.kind + '"><a:avLst/></a:prstGeom>', s, s.paras && s.paras.some(p => p.runs.length) ? text(s.paras.filter(p => p.runs.length), s.pad.map(v => Math.max(0, v - 1)), s.top ? "t" : "ctr", "square") : null, only);
     }
     const xs = [], ys = []; s.cmds.forEach(c => { for (let i = 1; i < c.length; i += 2) { xs.push(c[i]); ys.push(c[i + 1]); } });
     const x0 = Math.min(...xs), y0 = Math.min(...ys), ww = Math.max(...xs) - x0, hh = Math.max(...ys) - y0;
